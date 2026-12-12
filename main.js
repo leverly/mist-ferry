@@ -1,11 +1,14 @@
+import { createPin, helmControls, resetMic, respond, showPhrases } from './controls.js'
 import * as T from 'three'
+import voices from './voices.js'
 import { makeWorld } from './world.js'
 import { icon } from './icons.js'
 import { missions, stages, calls, cast, symbols } from './lesson.js'
-import { createAtlas, chart, progress } from './atlas.js'
+import { createAtlas } from './atlas.js'
 import { Voyage, lanes } from './voyage.js'
 import {
   audio,
+  useVoices,
   startMusic,
   rideMusic,
   rideWind,
@@ -14,12 +17,12 @@ import {
   mute,
   speak,
   speakSeq,
-  listen,
   tone,
   chime,
   readingTime,
 } from './sound.js'
 
+useVoices(voices)
 const $ = (id) => document.getElementById(id)
 if (!$('lake').getContext('webgl2', { antialias: true, alpha: false })) {
   $('play').textContent = '需要开启 WebGL 2'
@@ -30,7 +33,18 @@ const world = makeWorld($('lake'))
 const voyage = new Voyage(world)
 const params = new URLSearchParams(location.search)
 const entry = params.has('ride') ? 'glide' : params.has('finale') ? 'festival' : null
-createAtlas(world)
+const { chart, progress } = createAtlas(world.renderer, {
+  player: world.player,
+  finn: world.captain,
+  dot: world.rabbits[0],
+  pip: world.rabbits[1],
+  duck: world.ducks[2],
+  ember: world.fox,
+}, {
+  missions,
+  landmarks: ['moon', 'bridge', 'reeds', 'pine', 'boat', 'lamp'],
+  unlockAt: [0, 1, 2, 2, 3, 4],
+})
 let actor,
   mapMode,
   mapTime,
@@ -45,8 +59,8 @@ let pins = [],
   buttons = [],
   spoken = '',
   wrongCount = 0
-const keys = new Set()
-const pointers = new Map()
+const helm = helmControls(() => !paused && !mapMode, release)
+const { keys } = helm
 const clamp = T.MathUtils.clamp
 for (const key of ['badge', 'full', 'sound', 'pause']) $(key).innerHTML = icon(key)
 $('repeat').innerHTML = icon('sound')
@@ -124,18 +138,7 @@ function later(delay, callback) {
 }
 function marker(data, fn) {
   const [label, x, y, z, glyph] = data
-  const node = document.createElement('div')
-  node.className = 'pin'
-  const btn = document.createElement('button')
-  btn.innerHTML = icon(glyph || 'find')
-  btn.setAttribute('aria-label', label || '查看这里')
-  node.append(btn)
-  if (label) {
-    const tag = document.createElement('span')
-    tag.textContent = label
-    node.append(tag)
-  }
-  $('targets').append(node)
+  const { node, btn } = createPin(label, glyph)
   btn.onclick = () => {
     if (locked || paused || btn.disabled) return
     const rect = btn.getBoundingClientRect()
@@ -144,17 +147,6 @@ function marker(data, fn) {
   }
   pins.push({ node, point: new T.Vector3(x, y, z), anchor: voyage.step.crank ? world.winch : null })
   buttons.push(btn)
-}
-function resetMic() {
-  const mic = $('microphone')
-  if (mic) {
-    mic.classList.remove('live')
-    mic.innerHTML = icon('mic') + '说英语'
-  }
-}
-function showPhrases() {
-  $('prompt')?.remove()
-  for (const btn of buttons) btn.hidden = false
 }
 function answer(words, oral) {
   if (locked || paused) return
@@ -172,58 +164,12 @@ function answer(words, oral) {
     later(oral ? 1.35 : Math.max(1.6, speechTime(actor, spoken)), complete ? () => enter(index + 2) : next)
   } else {
     wrongCount++
-    showPhrases()
+    showPhrases(buttons)
     tone(294, 0.55)
     line(step.retry || step.line)
     hint(
       oral ? '听到 “' + words + '”，再说一次或点选台词' : wrongCount > 1 ? '听听提示，再选一次' : step.hint,
     )
-  }
-}
-function respond(step) {
-  if (audio.voice) {
-    const mic = document.createElement('button')
-    mic.id = 'microphone'
-    mic.className = 'mic'
-    $('answers').append(mic)
-    resetMic()
-    mic.onclick = () => {
-      if (locked) return
-      if (audio.listening) {
-        stopVoice()
-        resetMic()
-        hint(step.hint)
-        return
-      }
-      mic.classList.add('live')
-      mic.innerHTML = icon('mic') + '正在听'
-      hint('请用英语说，轻点可取消')
-      listen(
-        (words) => answer(words, true),
-        () => {
-          showPhrases()
-          hint('没有听清，可以再试一次或点选台词')
-          resetMic()
-        },
-      )
-    }
-  }
-  const hideChoices = audio.voice && (step.part === 4 || step.independent || challenge)
-  if (hideChoices) {
-    const prompt = document.createElement('button')
-    prompt.id = 'prompt'
-    prompt.className = 'prompt'
-    prompt.textContent = '给我提示'
-    prompt.onclick = showPhrases
-    $('answers').append(prompt)
-  }
-  for (const phrase of step.say) {
-    const btn = document.createElement('button')
-    btn.hidden = hideChoices
-    btn.textContent = phrase
-    $('answers').append(btn)
-    btn.onclick = () => answer(phrase, false)
-    buttons.push(btn)
   }
 }
 function sequence(step) {
@@ -308,14 +254,16 @@ function openMap(mode) {
   $('game').hidden = true
   $('chapter').hidden = true
   $('pause').hidden = mode === 'end'
+  $('nextEpisode').hidden = mode !== 'end'
   chart(Math.min(completed, 5), completed, mode === 'review')
+  if (completed === 6) $('goal').textContent = '六站全亮，灯会开始了！'
   $('translate').hidden = !challenge || mode !== 'intro'
   $('story').querySelector('p').hidden = !$('translate').hidden
   if (mode === 'intro') narrate()
   if (mode === 'end') {
     $('goal').textContent = '六站全亮，平安返航！'
     $('story').querySelector('strong').textContent = 'Everyone’s home, Captain!'
-    $('story').querySelector('p').textContent = '返航点亮 ' + voyage.ride.score + ' / 4 道光环　·　下一集《逆行的红车厢》'
+    $('story').querySelector('p').textContent = '返航点亮 ' + voyage.ride.score + ' / 4 道光环　·　彩蛋《逆行的红车厢》　·　点站点重听线索'
     $('retell').hidden = true
     $('continue').textContent = '再玩一次'
   }
@@ -331,14 +279,18 @@ function closeMap() {
   else replay()
 }
 $('chapter').onclick = () => openMap('review')
-$('notes').onclick = (event) => {
+function replayClue(event) {
   const button = event.target.closest('[data-evidence]')
   if (!button || paused) return
   const step = stages.find((step) => step.id === button.dataset.evidence)
+  $('story').hidden = false
+  $('story').querySelector('strong').textContent = step.line
+  $('story').querySelector('p').textContent = missions.find((m) => m.evidence === step.id).clue
   if (audio.muted) $('sound').click()
   if (voyage.step.id === 'glide') startMusic()
   speak(step.line, step.speaker)
 }
+$('notes').onclick = $('riverMap').onclick = replayClue
 $('continue').onclick = closeMap
 $('retell').onclick = () => {
   if (audio.muted) $('sound').click()
@@ -402,7 +354,13 @@ function enter(i, introduce = true) {
   hint($('translateLine').hidden ? step.hint : '')
   if (riding && matchMedia('(pointer: coarse)').matches) hint('按住「前进」左右拖动掌舵，也可以用另一只手按方向键')
   if (step.id === 'home') hint(step.hint + '　·　光环 ' + voyage.ride.score + ' / 4')
-  if (step.say) respond(step)
+  if (step.say) buttons = respond({
+    phrases: step.say,
+    independent: step.part === 4 || step.independent || challenge,
+    hint: (text) => hint(text || step.hint),
+    answer,
+    canAnswer: () => !locked && !paused && !mapMode,
+  })
   if (step.sequence) sequence(step)
   pinsForStep(step)
   if (step.id === 'look') tone(510, 0.48, 0.17, 0.24, 114)
@@ -447,12 +405,9 @@ function setForward(active) {
 }
 function release() {
   drag = null
-  keys.clear()
-  pointers.clear()
+  helm.clear()
   voyage.steering = 0
   setForward(false)
-  $('left').classList.remove('held')
-  $('right').classList.remove('held')
 }
 function pause() {
   if (index < 0 || paused || mapMode === 'end') return
@@ -478,28 +433,13 @@ $('pause').onclick = () => pause()
 $('resume').onclick = resume
 $('restart').onclick = () => start()
 $('play').innerHTML = icon('play') + (entry === 'glide' ? '掌舵返航' : entry ? '从灯会开始' : '开始冒险')
-if (entry) document.querySelector('#cover p').textContent = '极速返航　·　下一集预告'
+if (entry) document.querySelector('#cover p').textContent = '极速返航　·　片尾彩蛋'
 $('play').disabled = false
 $('play').onclick = () => start(entry)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 window.addEventListener('blur', release)
-for (const id of ['left', 'right', 'forward']) {
-  const control = $(id)
-  control.onpointerdown = (e) => {
-    if (paused || mapMode || e.button !== 0) return
-    control.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId, { id, startX: e.clientX, turn: 0 })
-  }
-  control.onpointerup = control.onpointercancel = control.onlostpointercapture = (e) => pointers.delete(e.pointerId)
-}
-$('forward').onpointermove = (e) => {
-  const pointer = pointers.get(e.pointerId)
-  if (!pointer) return
-  const dx = e.clientX - pointer.startX
-  pointer.turn = Math.abs(dx) < 16 ? 0 : clamp(dx / 55, -1, 1)
-}
 $('lake').onpointerdown = (e) => {
   if (paused || mapMode || index < 0) return
   $('lake').setPointerCapture(e.pointerId)
@@ -518,7 +458,7 @@ $('lake').onpointermove = (e) => {
 $('lake').onlostpointercapture = () => (drag = null)
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return
-  if (e.target.matches('#challenge, #translate, #translateLine, [data-evidence]') && ['Enter', 'Space'].includes(e.code)) return
+  if (e.target.matches('#challenge, #translate, #translateLine, [data-evidence], a') && ['Enter', 'Space'].includes(e.code)) return
   if (e.code === 'Escape') return paused ? resume() : mapMode === 'review' ? closeMap() : pause()
   if (!paused && mapMode) {
     if (['Enter', 'Space'].includes(e.code)) {
@@ -531,7 +471,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault()
     if (index < 0) return start(entry)
     if (paused) return resume()
-    if ($('prompt')) return showPhrases()
+    if ($('prompt')) return showPhrases(buttons)
     return buttons.find((btn) => btn.isConnected && !btn.hidden && !btn.disabled)?.click()
   }
   if (paused || index < 0) return
@@ -546,32 +486,10 @@ window.addEventListener('keydown', (e) => {
     buttons.filter((btn) => btn.isConnected && !btn.hidden)[Number(e.key) - 1]?.click()
   keys.add(e.code)
 })
-window.addEventListener('keyup', (e) => keys.delete(e.code))
-let gamepadIndex = null
-window.addEventListener('gamepadconnected', (e) => {
-  gamepadIndex = e.gamepad.index
-})
-window.addEventListener('gamepaddisconnected', () => {
-  gamepadIndex = null
-  release()
-})
 function controls(dt) {
-  const pad = gamepadIndex === null ? null : navigator.getGamepads()[gamepadIndex]
-  const horizontal =
-    (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0)
-  const vertical = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))
-  const roll = pad && Math.abs(pad.axes[0]) > 0.18 ? pad.axes[0] : horizontal
+  const { forward, steering, roll, vertical } = helm.read()
   if (voyage.step.drive || voyage.step.id === 'glide') {
-    let forward = keys.has('KeyW') || keys.has('ArrowUp') || !!pad?.buttons[7]?.pressed
-    let turn = 0
-    let dragTurn = 0
-    for (const pointer of pointers.values()) {
-      if (pointer.id === 'forward') {
-        forward = true
-        dragTurn = pointer.turn
-      } else turn += pointer.id === 'left' ? -1 : 1
-    }
-    voyage.steering = clamp(turn || roll || dragTurn, -1, 1)
+    voyage.steering = steering
     if (voyage.step.id === 'glide') {
       setForward(forward)
       $('left').classList.toggle('held', voyage.steering < 0)

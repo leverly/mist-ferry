@@ -23,7 +23,9 @@ voices = {
     "player": ("af_sky", .88),
     "narratorZh": ("zf_xiaoxiao", .95),
 }
-lines = json.loads(subprocess.check_output(["node", "voice-lines.mjs"]))
+episode = len(sys.argv) > 2 and sys.argv[2] == "sea"
+voices["luna"] = ("af_bella", .96)
+lines = json.loads(subprocess.check_output(["node", "sea-lines.mjs" if episode else "voice-lines.mjs"]))
 cache = folder / "clips"
 cache.mkdir(exist_ok=True)
 bank = {}
@@ -51,4 +53,4 @@ for actor, text in lines:
                        input=samples.astype("float32").tobytes(),check=True)
     bank.setdefault(actor,{})[text] = base64.b64encode(clip.read_bytes()).decode()
     print(actor, text, flush=True)
-Path("voices.js").write_text("export default " + json.dumps(bank,ensure_ascii=False) + "\n")
+Path("sea-voices.js" if episode else "voices.js").write_text("export default " + json.dumps(bank,ensure_ascii=False) + "\n")

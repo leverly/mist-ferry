@@ -23,6 +23,10 @@ function carriage(scene, paint, engine = false) {
     box(body, '#bd303b', 1.14, 0.62, 0, 1.35, 2.1, 1.54, 0.15)
     box(body, lit, 1.14, 0.91, 0, 0.94, 0.88, 1.58, 0.13)
     box(body, ink, 1.14, 1.75, 0, 1.78, 0.29, 1.99, 0.13)
+    box(body, brass, 1.14, 1.6, 0, 1.75, .068, 2)
+    box(body, ink, 1.14, .92, .8, .061, .87, .04)
+    pole(body, brass, -.51, 1.09, 0, .21, .35)
+    oval(body, brass, -.51, 1.25, 0, .209, .11, .209)
   } else {
     box(body, paint, 0, 0.48, 0, 3.67, 1.78, 1.6, 0.18)
     box(body, ink, 0, 1.44, 0, 3.93, 0.4, 1.88, 0.19)
@@ -31,13 +35,26 @@ function carriage(scene, paint, engine = false) {
     for (const x of [-1.21, -0.4, 0.4, 1.21]) {
       box(body, brass, x, 0.64, 0, 0.7, 0.96, 1.64, 0.12)
       box(body, lit, x, 0.64, 0, 0.57, 0.83, 1.67, 0.11)
+      box(body, '#693b32', x, .863, .851, .586, .041, .044)
+      box(body, '#693b32', x, .966, .851, .038, .209, .044)
+      box(body, brass, x, .193, .842, .77, .074, .119, .026)
+      for (const side of [-1,1]) {
+        oval(body, brass, x + side*.31, -.19, .808, .031)
+      }
       glow(car, x, 0.62, 0.87, 1.95, '#ffc840', 0.5)
     }
     box(body, ink, 0, 0.44, 0, 3.71, 1.63, 0.88, 0.14)
     oval(body, lit, 1.86, 0.77, 0, 0.05, 0.28, 0.28)
     glow(car, 1.93, 0.77, 0, 2)
+    for (const x of [-1.27, 0, 1.27]) {
+      box(body, brass, x, 1.48, 0, .054, .39, 1.892, .026)
+      box(body, ink, x, 1.694, 0, .403, .133, .743, .05)
+    }
+    ring(body, brass, 1.875, .77, 0, .294, .044).rotation.y = Math.PI / 2
+    for (const z of [-.64,.64]) box(body, brass, 1.838,.49,z,.05,1.49,.04)
   }
   batch(body)
+  box(car, '#304060', 0, -.706, .953, 2.36, .097, .051, .025)
   for (const x of [-1.2, 1.2]) {
     const wheel = group(car, x, -0.65, 0.73)
     oval(wheel, ink, 0, 0, 0, 0.53, 0.53, 0.18)
@@ -77,7 +94,14 @@ export class CloudExpress {
       }
     }
     batch(this.clouds)
-    this.puffs = Array.from({ length: 8 }, () => oval(scene, '#dfcef5', 0, 0, 0, 1))
+    this.puffs = Array.from({ length: 8 }, () => {
+      const puff = group(scene)
+      for (let i = 0; i < 5; i++) {
+        oval(puff, '#dfcef5', .51*Math.cos(i*2.4), .42*Math.sin(i*2.4), .05*i, .64, .59, .61, true)
+      }
+      batch(puff)
+      return puff
+    })
     this.dust = group(scene)
     for (let i = 0; i < 115; i++) {
       oval(this.dust, lit, random() * 26 - 13, -1.25 - random() ** 3, random() * 2 - 1,
@@ -129,6 +153,6 @@ export class CloudExpress {
     })
     this.dust.position.x = title ? 8 - elapsed * 3 : (t % 2) * 1.4
     this.dust.position.y = -close
-    world.renderer.render(scene, camera)
+    world.render(scene, camera, 'train')
   }
 }

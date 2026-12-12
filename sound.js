@@ -1,4 +1,7 @@
-import voices from './voices.js'
+let voices
+export function useVoices(bank) {
+  voices = bank
+}
 let context, master, voiceSource, meter, levels
 let wind, windGain, rhythm
 const buffers = new Map()

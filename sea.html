@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>那条鱼有一万条尾巴 · 奇妙探险记</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head>
+<body class="underwater">
+<canvas id="sea"></canvas>
+<div id="shade"></div>
+
+<header>
+<div id="brand"><span id="badge"></span>奇妙探险记</div>
+<button id="chapter" hidden aria-label="打开航海日志"><span id="compass"></span><div><b id="place"></b><span id="track"></span></div></button>
+<nav>
+<a class="episode" href="./index.html">‹ 第一集 · 雾里的末班船</a>
+<button id="sound" aria-label="声音"></button>
+<button id="full" aria-label="切换全屏"></button>
+<button id="pause" aria-label="暂停" hidden></button>
+</nav>
+</header>
+<main id="cover">
+<div class="label">第一季 · 第二集</div>
+<h1>那条鱼有<br><b>一万条尾巴</b></h1>
+<div class="en">TEN THOUSAND TAILS</div>
+<button id="play" class="gold" disabled>潜艇准备中…</button>
+<p>你是瞭望员 · 小猴奇奇</p>
+<button id="challenge" aria-pressed="false">双语旁白 · 切换挑战</button>
+</main>
+<section id="game" hidden>
+<div id="rings" hidden></div>
+<div id="aim" hidden></div>
+<div id="targets"></div>
+<div id="steer" class="riding" hidden>
+  <button id="left" aria-label="向左">‹</button>
+  <button id="right" aria-label="向右">›</button>
+  <button id="forward" aria-keyshortcuts="W ArrowUp" class="gold">按住前进</button>
+</div>
+<div id="panel">
+<div id="dialog"><button id="repeat" aria-label="重听"></button><div><small id="speaker"></small><strong id="speech" lang="en"></strong></div></div>
+<div id="hint"></div><div id="task"></div><button id="translateLine" hidden>听中文</button>
+<div id="answers"></div>
+</div>
+</section>
+<aside id="atlas" hidden>
+  <section>
+    <div id="reward"></div>
+    <h2 id="goal"></h2>
+    <div id="riverMap"><canvas width="1800" height="420"></canvas></div>
+    <div id="friends"></div>
+    <div id="story"><strong lang="en"></strong><p></p></div>
+    <div id="notes" hidden></div>
+    <button id="retell" aria-label="重听故事"></button>
+    <button id="translate" hidden>听中文</button>
+    <button id="continue" class="gold"></button>
+    <a id="nextEpisode" hidden href="./index.html">‹ 回到第一集 · 雾里的末班船</a>
+  </section>
+</aside>
+<aside id="overlay" hidden><section>
+<h2 id="heading"></h2><p id="message"></p>
+<button class="gold" id="resume">继续航行</button>
+<button id="restart">重新开始</button>
+</section></aside>
+<script type="module" src="sea.js"></script>
+</body>
+</html>

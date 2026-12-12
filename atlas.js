@@ -1,15 +1,12 @@
 import * as T from 'three'
-import { missions, cast } from './lesson.js'
+import { cast } from './lesson.js'
 import { icon } from './icons.js'
 
 const $ = (id) => document.getElementById(id)
-const landmarks = ['moon', 'bridge', 'reeds', 'pine', 'boat', 'lamp']
 const routeY = (x) => 105 + 39 * Math.cos(((x - 80) * Math.PI) / 148)
 
 // Render small portraits from the same meshes as the speaking cast.
-function portraits(world) {
-  const { renderer, captain, rabbits, ducks, fox } = world
-  const actors = { player: world.player, finn: captain, dot: rabbits[0], pip: rabbits[1], duck: ducks[2], ember: fox }
+function portraits(renderer, actors) {
   const studio = new T.Scene()
   const cam = new T.PerspectiveCamera(37, 1, 0.05, 12)
   const key = new T.DirectionalLight('#ffe6cb', 2.4)
@@ -20,12 +17,17 @@ function portraits(world) {
   renderer.setSize(158, 158, false)
   for (const [id, actor] of Object.entries(actors)) {
     const model = actor.root.clone()
+    model.visible = true
     model.position.set(0, 0, 0)
     model.rotation.set(0, 0.1, 0)
     model.scale.setScalar(1)
     studio.add(model)
     const bunny = id === 'dot' || id === 'pip'
     cam.position.set(0, bunny ? 2.31 : 2.16, bunny ? 4.42 : 3.98)
+    if (id === 'luna') {
+      cam.position.set(0, 0, 3.55)
+      model.rotation.y = 0.72
+    }
     renderer.render(studio, cam)
     const badge = document.createElement('div')
     const img = new Image()
@@ -38,7 +40,7 @@ function portraits(world) {
   renderer.setSize(original.x, original.y, false)
 }
 
-function paintChart(done) {
+function paintChart(done, underwater) {
   const ctx = $('riverMap').querySelector('canvas').getContext('2d')
   ctx.setTransform(2, 0, 0, 2, 0, 0)
   const sky = ctx.createLinearGradient(0, 0, 0, 210)
@@ -51,6 +53,14 @@ function paintChart(done) {
       y = (i * i * 71) % 210
     if (Math.abs(y - routeY(x)) < 52) continue
     const r = 4 + 7 * (Math.sin(i) + 1)
+    if (underwater) {
+      ctx.strokeStyle = '#7bd8e455'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.arc(x, y, r * 0.54, 0, 2 * Math.PI)
+      ctx.stroke()
+      continue
+    }
     ctx.fillStyle = i % 3 ? '#204756' : '#1b3a4d'
     for (const offset of [0, 6]) {
       ctx.beginPath()
@@ -94,12 +104,12 @@ function paintChart(done) {
   }
 }
 
-export function createAtlas(world) {
-  portraits(world)
+export function createAtlas(renderer, actors, { missions, landmarks, unlockAt, underwater = false }) {
+  portraits(renderer, actors)
   $('compass').innerHTML = icon('badge')
   $('retell').innerHTML = icon('sound')
   missions.forEach((mission, i) => {
-    const stop = document.createElement('div')
+    const stop = document.createElement('button')
     stop.className = 'stop'
     const x = 80 + 148 * i
     stop.style.left = x / 9 + '%'
@@ -110,48 +120,51 @@ export function createAtlas(world) {
     $('riverMap').append(stop)
     $('track').append(document.createElement('i'))
   })
-}
 
-export function progress(part, done) {
-  $('place').textContent = missions[part].place + ' · 航海日志'
-  for (const [i, node] of [...$('track').children].entries()) {
-    node.className = i < done ? 'lit' : i === part ? 'here' : ''
+  function progress(part, done) {
+    $('place').textContent = missions[part].place + ' · 航海日志'
+    for (const [i, node] of [...$('track').children].entries()) {
+      node.className = i < done ? 'lit' : i === part ? 'here' : ''
+    }
   }
-}
 
-export function chart(part, done, review) {
-  const current = missions[part]
-  $('atlas').hidden = false
-  $('reward').textContent = review
-    ? '奇奇的航海日志　' + done + ' / 6'
-    : done
-      ? '已点亮　' + missions[done - 1].reward
-      : '你是小猴奇奇　·　今晚的瞭望员'
-  $('goal').textContent = done === 6 ? '六站全亮，灯会开始了！' : current.place + ' · ' + current.goal
-  paintChart(done)
-  document.querySelectorAll('.stop').forEach((stop, i) => {
-    stop.className = 'stop ' + (i < done ? 'lit' : i === part ? 'here' : '')
-    stop.firstChild.innerHTML = icon(i < done ? 'done' : landmarks[i])
-  })
-  const unlockAt = [0, 1, 2, 2, 3, 4]
-  for (const [i, node] of [...$('friends').children].entries()) {
-    node.className = done >= unlockAt[i] ? 'lit' : ''
-    if (!review && done === unlockAt[i]) node.classList.add('new')
+  function chart(part, done, review) {
+    const current = missions[part]
+    $('atlas').hidden = false
+    $('reward').textContent = review
+      ? '奇奇的航海日志　' + done + ' / 6'
+      : done
+        ? '已点亮　' + missions[done - 1].reward
+        : '你是小猴奇奇　·　' + (underwater ? '潜艇瞭望员' : '今晚的瞭望员')
+    $('goal').textContent = current.place + ' · ' + current.goal
+    paintChart(done, underwater)
+    document.querySelectorAll('.stop').forEach((stop, i) => {
+      stop.className = 'stop ' + (i < done ? 'lit' : i === part ? 'here' : '')
+      stop.disabled = i >= done || (!review && done < missions.length)
+      if (stop.disabled) delete stop.dataset.evidence
+      else stop.dataset.evidence = missions[i].evidence
+      stop.firstChild.innerHTML = icon(i < done ? 'done' : landmarks[i])
+    })
+    for (const [i, node] of [...$('friends').children].entries()) {
+      node.className = done >= unlockAt[i] ? 'lit' : ''
+      if (!review && done === unlockAt[i]) node.classList.add('new')
+    }
+    $('story').hidden = review
+    $('story').querySelector('strong').textContent = current.story
+    $('story').querySelector('p').textContent = current.zh
+    $('notes').hidden = !review
+    $('notes').replaceChildren()
+    for (const [i, entry] of missions.slice(0, done).entries()) {
+      const row = document.createElement('button')
+      row.dataset.evidence = entry.evidence
+      row.innerHTML = icon(landmarks[i]) + '<span></span>' + icon('sound')
+      row.querySelector('span').textContent = entry.place + '　' + entry.clue
+      row.title = '重听' + entry.place + '的线索'
+      $('notes').append(row)
+    }
+    if (!done) $('notes').textContent = current.zh
+    $('retell').hidden = review
+    $('continue').textContent = review ? '返回现场' : part ? '继续航行' : underwater ? '潜入深海' : '登船出发'
   }
-  $('story').hidden = review
-  $('story').querySelector('strong').textContent = current.story
-  $('story').querySelector('p').textContent = current.zh
-  $('notes').hidden = !review
-  $('notes').replaceChildren()
-  for (const [i, entry] of missions.slice(0, done).entries()) {
-    const row = document.createElement('button')
-    row.dataset.evidence = entry.evidence
-    row.innerHTML = icon(landmarks[i]) + '<span></span>' + icon('sound')
-    row.querySelector('span').textContent = entry.place + '　' + entry.clue
-    row.title = '重听' + entry.place + '的线索'
-    $('notes').append(row)
-  }
-  if (!done) $('notes').textContent = current.zh
-  $('retell').hidden = review
-  $('continue').textContent = review ? '返回现场' : part ? '继续航行' : '登船出发'
+  return { progress, chart }
 }

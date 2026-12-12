@@ -1,3 +1,4 @@
+import { waterSurface } from './river.js'
 import * as T from 'three'
 import { group, oval, box, ring, pole, glow, batch, random, brass } from './art.js'
 import { wheel, pine, house } from './world.js'
@@ -26,6 +27,16 @@ export function nightSky(scene, camera, horizon) {
   sky.addColorStop(0.53, horizon)
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, 2048, 1024)
+  for (let i = 0; i < 360; i++) {
+    const x = random() * 2048
+    const y = 375 + Math.cos(x * .009) * 68 + (random() - .5) * 132
+    const radius = 16 + random() * 69
+    const mist = ctx.createRadialGradient(x, y, 0, x, y, radius)
+    mist.addColorStop(0, i%2 ? '#dd8dff23' : '#76caff21')
+    mist.addColorStop(1, '#b6aaff00')
+    ctx.fillStyle = mist
+    ctx.fillRect(x-radius, y-radius, radius*2, radius*2)
+  }
   for (let i = 0; i < 3000; i++) {
     ctx.fillStyle = i % 3 ? '#fff5b9' : '#b1eaff'
     ctx.beginPath()
@@ -38,8 +49,10 @@ export function nightSky(scene, camera, horizon) {
     new T.SphereGeometry(85, 48, 32),
     new T.MeshBasicMaterial({ map, side: T.BackSide, fog: false }),
   )
-  camera.add(dome)
-  const moon = oval(camera, new T.MeshBasicMaterial({ color: '#fff4bb', fog: false }), -14, 15, -58, 5)
+  const skyGroup = group(camera)
+  skyGroup.add(dome)
+  const moon = oval(skyGroup, new T.MeshBasicMaterial({ color: '#fff4bb', fog: false }), -14, 15, -58, 5)
+  skyGroup.name = 'sky'
   glow(moon, 0, 0, 0, 6.5, '#ffe198', 0.6)
   scene.add(camera)
   scene.add(new T.HemisphereLight('#e9edff', '#a893d5', 1.45))
@@ -50,46 +63,24 @@ export function nightSky(scene, camera, horizon) {
 
 function river(scene) {
   const water = new T.PlaneGeometry(58, 560, 1, 560)
-  water.rotateX(-Math.PI / 2)
-  water.translate(0, 0, -250)
+  water.translate(0, 250, 0)
   // A crest at the end lifts the boat off the river.
   const points = water.attributes.position
   for (let i = 0; i < points.count; i++) {
-    const d = -points.getZ(i)
-    points.setY(i, 2.7 * smoothstep(d, 372, 389) * (1 - smoothstep(d, 389, 394)))
+    const d = points.getY(i)
+    points.setZ(i, 2.7 * smoothstep(d, 372, 389) * (1 - smoothstep(d, 389, 394)))
   }
-  const material = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
-    vertexShader: `varying vec3 p;
-      void main(){
-        p=position;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-      }`,
-    fragmentShader: `varying vec3 p;
-      uniform float time;
-      void main(){
-        float x=p.x+7.*sin(p.z/25.);
-        float z=p.z-time*3.;
-        float wave=sin(2.*z+sin(3.*x+time))+0.55*sin(3.8*z+x);
-        float shine=pow(max(0.,1.-abs(x*.11+.21+.09*wave)),5.);
-        vec3 color=mix(vec3(.008,.069,.19),vec3(.025,.37,.48),.55+.32*wave);
-        color+=shine*vec3(1.,.52,.19)*(.58+.5*wave);
-        float ribbon=abs(x+.13*wave+.6*sin(z*.4));
-        color+=vec3(.23,.85,1.)*smoothstep(6.,8.5,ribbon);
-        color+=vec3(.94,.82,.44)*smoothstep(1.1,1.52,wave);
-        color+=vec3(.5,.93,1.)*smoothstep(1.45,2.69,p.y);
-        color=mix(color,vec3(.55,.33,.45),smoothstep(30.,84.,length(p-cameraPosition)));
-        gl_FragColor=vec4(color,1.);
-        #include <colorspace_fragment>
-      }`,
-  })
-  scene.add(new T.Mesh(water, material))
+  const { material } = waterSurface(scene, water, true)
   for (let start = 0; start < 520; start += 25) {
     const bank = group(scene)
     for (let d = start; d < start + 25; d += 5) {
       for (const side of [-1, 1]) {
         const x = center(d) + side * (12 + random() * 1.5)
         oval(bank, '#153b51', x, -0.5, -d, 5, 3.5, 5, true)
+        for (let i = 0; i < 3; i++) {
+          oval(bank, ['#114153','#27685d','#226071'][i], x-side*(3.5+i*.48), 1.1-i*.34,
+            -d+Math.sin(d+i)*2, 1.53, 1.23-i*.17, 1.76, true)
+        }
         oval(bank, '#23385b', x + side * 10, -1, -d, 8, 7 + random() * 16, 9, true)
         pine(bank, x, 2.2, -d, random() * 2.8 + 1.1)
         if (d % 15 === 0 || d > finish) house(bank, x - side * 2.9, 1.6, -d, 1.25)
@@ -256,7 +247,7 @@ export class MoonRide {
     this.streaks.visible = forward
     this.streaks.material.uniforms.distance.value = d
     this.streaks.material.uniforms.boost.value = this.boost
-    world.renderer.render(scene, camera)
+    world.render(scene, camera, 'glide')
     if (d >= finish) return 'arrived'
     if (d >= 433 && d - advance < 433) return 'splash'
     return event

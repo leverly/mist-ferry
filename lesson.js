@@ -2,7 +2,7 @@
 // travel with the deck. Shore shots stay in world space.
 export const shots = {
   welcome: [0, 2.43, 6.22, 0, 2.35, 0, 49],
-  captain: [0.24, 2.53, 5.9, 1, 2.06, 1.52, 48],
+  captain: [0.24, 2.53, 5.9, 1, 2.26, 1.52, 48],
   crew: [-1.32, 1.94, 1.36, -1.34, 1.28, -1.04, 55],
   tickets: [-1.38, 3.59, 2.78, -1.38, 1.17, 1.18, 46],
   bow: [-1.47, 2.45, 1.09, -1.3, 1.66, -2, 52],
@@ -29,6 +29,7 @@ export const cast = {
   finn: '芬恩船长 · Finn',
   dot: '兔姐姐 · Dot',
   pip: '兔弟弟 · Pip',
+  luna: '小缺口 · Luna',
   ember: '小狐狸 · Ember',
   duck: '鸭妈妈 · Rue',
   narrator: '河谷故事',
@@ -498,8 +499,8 @@ export const stages = [
   {
     id: 'preview',
     speaker: 'narrator',
-    line: 'Next time… Who’s driving the red car?',
-    hint: '下一集，谁在驾驶那节红车厢？',
+    line: 'Who’s driving the red car?',
+    hint: '谁在驾驶那节红车厢？',
     teaser: true,
     auto: 5,
   },

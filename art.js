@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { coatMaterial, whiskerCoat, irisMaterial, knit } from './surfaces.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -91,7 +92,8 @@ export function batch(root) {
   const batches = new Map()
   root.traverse((o) => {
     if (!o.isMesh) return
-    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
+    const geo = o.geometry.clone()
+    if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i))
     geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld))
     const mat = o.material.isMeshBasicMaterial ? glowColors : litColors
     const count = geo.getAttribute('position').count
@@ -254,6 +256,7 @@ function sculptHead(head, kind) {
   const chest = new T.Color(style.chest)
   const base = new T.Color(style.coat)
   const dark = new T.Color('#612717')
+  const rose = new T.Color('#fc7050')
   const smooth = T.MathUtils.smoothstep
   for (let i = 0; i < position.count; i++) {
     const px = position.getX(i),
@@ -276,35 +279,21 @@ function sculptHead(head, kind) {
         : kind === 'dot'
           ? 0.49 * Math.exp((-ax * ax) / 0.044)
           : 0
-    const mask = kind === 'monkey'
-      ? 0.58 - 2.5 * (ax - 0.32) ** 2
-      : -0.24 + stripe + 0.14 * Math.exp((-ax * ax) / 0.059) + blaze
+    const mask =
+      kind === 'monkey'
+        ? 0.58 - 2.5 * (ax - 0.32) ** 2
+        : -0.24 + stripe + 0.14 * Math.exp((-ax * ax) / 0.059) + blaze
     col.lerp(chest, (1 - smooth(y, mask - 0.073, mask + 0.045)) * face)
-    col.lerp(dark, socket * 0.67 * face)
+    const blush = Math.exp(-(((ax - 0.58) / 0.23) ** 2 + ((y + 0.17) / 0.126) ** 2))
+    col.lerp(rose, blush * face * 0.39)
+    col.lerp(dark, socket * 0.81 * face)
     col.multiplyScalar(1 - 0.3 * smooth(-py, 0.51, 1))
     colors.push(col.r, col.g, col.b)
   }
   geo.computeVertexNormals()
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'varying vec3 furPos;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfurPos = position;')
-    shader.fragmentShader = 'varying vec3 furPos;\n' + shader.fragmentShader
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      vec3 p = furPos * 340.;
-      float hair = fract(sin(dot(floor(p*vec3(1.,.47,1.)), vec3(15.91,71.07,43.7))) * 7931.1);
-      float edge=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.);
-      outgoingLight *= .967 + .066*hair;
-      outgoingLight += vec3(1.,.49,.18)*edge*.46;
-      #include <opaque_fragment>
-    `,
-    )
-  }
-  mesh(head, geo, mat, 0, 0, 0)
+  mesh(head, geo, coatMaterial, 0, 0, 0)
+  whiskerCoat(head, geo)
 }
 function tuft(parent, color, x, y, z, dx, dy, dz, width) {
   const direction = new T.Vector3(dx, dy, dz)
@@ -355,23 +344,52 @@ function face(h, kind) {
   const style = furStyles[kind]
   const isBunny = kind === 'pip' || kind === 'dot'
   const eyes = [],
+    lids = [],
     brows = [],
     irises = []
   sculptHead(h, kind)
+  const irisGlass = irisMaterial(style.eyes)
   const detailing = group(h)
   for (const s of [-1, 1]) {
     const eye = group(h, s * 0.39, 0.066, 0.656)
     eyes.push(eye)
     eye.rotation.y = s * 0.259
     eye.rotation.z = -s * 0.082
+    const lid = group(h, s * 0.39, 0.066, 0.747)
+    lid.rotation.y = eye.rotation.y
+    cord(
+      lid,
+      '#421b25',
+      [
+        [-0.19, 0.026, -0.038],
+        [0, -0.026, 0.043],
+        [0.19, 0.026, -0.038],
+      ],
+      0.019,
+    )
+    lid.visible = false
+    lids.push(lid)
     oval(eye, '#53212a', 0, 0.009, -0.015, 0.224, 0.257, 0.111)
     oval(eye, '#fff8e7', 0, -0.005, 0.005, 0.214, 0.239, 0.114)
     const iris = group(eye, -s * 0.029, 0.006, 0.093)
     irises.push(iris)
     oval(iris, '#311c25', 0, 0, 0, 0.161, 0.191, 0.059)
-    oval(iris, style.eyes, 0, -0.008, 0.018, 0.145, 0.172, 0.054)
+    oval(iris, irisGlass, 0, -0.008, 0.018, 0.145, 0.172, 0.054)
     oval(iris, pupil, 0, 0.017, 0.042, 0.113, 0.14, 0.058)
-    oval(iris, '!#fffdf9', -0.049, 0.084, 0.099, 0.043)
+    oval(iris, '!#fffdf9', -0.049, 0.084, 0.099, 0.033, 0.036, 0.018)
+    oval(iris, '!#ffe9b1', -0.089, 0.059, 0.092, 0.009)
+    cord(
+      eye,
+      '#411d24',
+      [
+        [-0.181, 0.124, 0.046],
+        [-0.116, 0.197, 0.051],
+        [0, 0.24, 0.039],
+        [0.119, 0.198, 0.052],
+        [0.183, 0.118, 0.045],
+      ],
+      0.014,
+    )
     oval(iris, '!#ffefbf', 0.058, -0.043, 0.095, 0.018)
     oval(iris, '!#e5fafa', -0.089, 0.021, 0.081, 0.013)
     const brow = group(h, s * 0.403, 0.389, 0.648)
@@ -417,7 +435,9 @@ function face(h, kind) {
       }
     }
     if (kind === 'monkey') {
-      oval(detailing, '#f99470', s * 0.609, -0.186, 0.69, 0.109, 0.059, 0.03).rotation.y = s * 0.6
+      for (let j = 0; j < 3; j++) {
+        oval(detailing, '#b56435', s * (0.52 + j * 0.043), -0.16 + 0.04 * (j % 2), 0.742 - j * 0.026, 0.012)
+      }
       oval(detailing, '#74341d', s * 0.059, -0.145, 0.975, 0.03, 0.041, 0.018).rotation.z = s * 0.42
       continue
     }
@@ -510,12 +530,14 @@ function face(h, kind) {
       0.121,
     )
   batch(detailing)
-  return { eyes, mouth, irises, brows }
+  return { eyes, lids, mouth, irises, brows }
 }
 
 export function animal(parent, kind, x, y, z, size = 1) {
   const fur = furStyles[kind]?.coat ?? '#ffbb30'
-  const coat = { monkey: monkeyCoat, otter: navy, dot: '#a33862', pip: '#3265a1', fox: '#247479', duck: fur }[kind]
+  const coat = { monkey: monkeyCoat, otter: navy, dot: '#a33862', pip: '#3265a1', fox: '#247479', duck: fur }[
+    kind
+  ]
   const root = group(parent, x, y, z)
   root.scale.setScalar(size)
   const body = group(root)
@@ -523,15 +545,21 @@ export function animal(parent, kind, x, y, z, size = 1) {
   const ears = [],
     arms = []
   shadow(root, 0, 0.018, 0, 3.3, 1.85)
-  oval(body, coat, 0, 0.78, 0, 0.694, 0.811, 0.558)
+  const jacket = knit(coat)
+  oval(body, jacket, 0, 0.78, 0, 0.694, 0.811, 0.558)
   oval(body, cream, 0, 0.75, 0.337, 0.478, 0.618, 0.26)
   for (const s of [-1, 1]) {
     oval(body, fur, s * 0.36, 0.147, 0.143, 0.287, 0.169, 0.333)
     const arm = group(body, s * 0.57, 1.06, 0)
     arms.push(arm)
-    oval(arm, coat, 0, -0.237, 0, 0.201, 0.393, 0.221)
+    oval(arm, jacket, 0, -0.237, 0, 0.201, 0.393, 0.221)
     pole(arm, brass, 0, -0.474, 0, 0.192, 0.057)
     oval(arm, fur, 0, -0.632, 0, 0.18, 0.213, 0.18)
+    if (kind !== 'duck') {
+      oval(arm, fur, -s * 0.15, -0.618, 0.081, 0.09, 0.129, 0.091)
+      for (let j = -1; j <= 1; j++)
+        oval(arm, fur, j * 0.098, -0.758 + j * j * 0.021, 0.039, 0.078, 0.112, 0.113)
+    }
     arm.rotation.z = s * 0.24
     arm.rotation.x = -0.53
   }
@@ -575,7 +603,18 @@ export function animal(parent, kind, x, y, z, size = 1) {
     }
     if (kind === 'monkey') {
       tail = group(body, -0.36, 0.29, -0.37)
-      cord(tail, fur, [[0,0,0], [-0.71,0.16,0], [-0.99,0.65,0], [-0.77,0.91,0], [-0.55,0.78,0]], 0.096)
+      cord(
+        tail,
+        fur,
+        [
+          [0, 0, 0],
+          [-0.71, 0.16, 0],
+          [-0.99, 0.65, 0],
+          [-0.77, 0.91, 0],
+          [-0.55, 0.78, 0],
+        ],
+        0.096,
+      )
       oval(tail, '#ed9e64', -0.55, 0.78, 0, 0.105)
     }
     if (kind === 'dot') {
@@ -584,17 +623,30 @@ export function animal(parent, kind, x, y, z, size = 1) {
       box(journal, brass, -0.14, 0, 0.064, 0.04, 0.54, 0.02)
       ring(journal, cream, 0.04, 0.07, 0.067, 0.091, 0.015)
     }
-    const scarf = { monkey: '#ffaf21', dot: '#f8bc46', pip: '#69ccb8', otter: '#c53321', fox: '#cb1337' }[kind]
+    const scarf = { monkey: '#ffaf21', dot: '#f8bc46', pip: '#69ccb8', otter: '#c53321', fox: '#cb1337' }[
+      kind
+    ]
     neckwear = group(body)
-    oval(neckwear, scarf, 0, 1.307, 0, 0.758, 0.197, 0.674)
-    box(neckwear, scarf, 0.27, 1, 0.563, 0.225, 0.7, 0.119, 0.05).rotation.z = 0.3
-    oval(neckwear, scarf, 0.182, 1.235, 0.625, 0.18, 0.17, 0.121)
+    const wool = knit(scarf)
+    const folds = group(neckwear)
+    for (const y of [1.21, 1.29]) {
+      const seam = ring(folds, scarf, 0, y, 0, y === 1.21 ? 0.686 : 0.72, 0.049)
+      seam.scale.y = 0.91
+      seam.rotation.set(Math.PI / 2, 0.08, 0)
+    }
+    for (let i = -2; i <= 2; i++) {
+      pole(folds, scarf, 0.37 + i * 0.038, 0.64 + i * 0.011, 0.57, 0.016, 0.118).rotation.z = 0.31
+    }
+    batch(folds)
+    oval(neckwear, wool, 0, 1.307, 0, 0.758, 0.197, 0.674)
+    box(neckwear, wool, 0.27, 1, 0.563, 0.225, 0.7, 0.119, 0.05).rotation.z = 0.3
+    oval(neckwear, wool, 0.182, 1.235, 0.625, 0.18, 0.17, 0.121)
     for (const s of [-1, 1]) {
       oval(body, brass, s * 0.407, 0.607, 0.44, 0.044)
       oval(body, brass, s * 0.36, 0.428, 0.44, 0.04)
     }
   }
-  const { eyes = [], mouth, irises = [], brows = [] } = kind === 'duck' ? {} : face(head, kind)
+  const { eyes = [], lids = [], mouth, irises = [], brows = [] } = kind === 'duck' ? {} : face(head, kind)
   const phase = random() * 6
   return {
     root,
@@ -612,17 +664,25 @@ export function animal(parent, kind, x, y, z, size = 1) {
       ears.forEach(
         (e, i) => (e.rotation.z = (i === 0 ? 1 : -1) * (0.325 + 0.066 * b + (listening ? 0.36 : 0))),
       )
-      eyes.forEach((e) => (e.scale.y = Math.min(1, Math.abs(Math.sin(phase + t * 0.88)) * 15 + 0.028)))
+      const blink = T.MathUtils.smoothstep(Math.abs(Math.sin(phase + t * 0.88)), 0.006, 0.095)
+      const glance = Math.tanh(5 * Math.sin(t * 1.72 + phase))
+      const attention = listening ? 1.07 : worried ? 0.94 : 1
+      eyes.forEach((e, i) => {
+        e.visible = blink > 0.2
+        lids[i].visible = !e.visible
+        e.scale.y = 0.035 + blink * (attention - 0.035)
+      })
       for (const [i, brow] of brows.entries()) {
         const s = i === 0 ? -1 : 1
         brow.position.y = 0.368 + 0.027 * b + 0.069 * intensity + (listening && i === 0 ? 0.082 : 0)
         brow.rotation.z = -s * (worried ? 0.43 : 0.128 + 0.09 * b)
-        irises[i].position.x = -s * 0.029 + 0.028 * Math.sin(t * 0.73 + phase)
+        irises[i].position.x =
+          -s * 0.029 + (listening ? 0.016 : 0.013 * glance - 0.018 * Math.sin(t * 0.96 + phase))
         irises[i].position.y = 0.012 + (worried ? -0.043 : 0.017 * b)
       }
       if (mouth) {
         mouth.scale.y = (worried ? 0.31 : 0.64) + intensity * 0.86
-        mouth.scale.x = (worried ? 0.82 : 1) - intensity * 0.11
+        mouth.scale.x = (worried ? 0.82 : 1) - intensity * (0.23 + 0.16 * Math.sin(t * 19))
         mouth.rotation.z = worried && !talking ? Math.PI : 0
         mouth.position.y = worried && !talking ? -0.445 : -0.354
       }
