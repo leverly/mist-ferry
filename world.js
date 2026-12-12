@@ -588,7 +588,7 @@ export function makeWorld(canvas) {
   for (const x of [-0.324, 0.324]) box(ticket, red, x, 0, 0.03, 0.041, 0.42, 0.02)
   ticket.rotation.z = -0.16
   stamp(ticket, 'sun', true)
-  const player = animal(ferry.hull, 'player', 0, 0, 3.33, 0.65)
+  const player = animal(ferry.hull, 'player', 0, 0.24, 3.33, 0.595)
   const tiller = wheel(camera, 0, -0.57, -1.17, 0.36)
   scene.add(camera)
   const scarf = group(scene, 0, 0.21, -66)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { cast } from './cast.js'
 import { batch, group, oval, pole, random, cord, navy, brass, ring, glow } from './art.js'
-import { irisMaterial } from './surfaces.js'
+import { ink } from './surfaces.js'
 
 const { sin, cos, PI } = Math
 const gold = new T.MeshStandardMaterial({ color: 0xff9622, roughness: 0.47 })
@@ -88,10 +88,8 @@ export function swimmingFish(scene, id) {
     eye.rotation.y = -side * 0.5
     oval(eye, navy, 0, 0, 0, 0.269, 0.304, 0.149)
     oval(eye, '#fffbf0', 0, 0, side * 0.03, 0.261, 0.287, 0.157)
-    oval(eye, irisMaterial('#994020'), -0.026, -0.005, side * 0.115, 0.198, 0.228, 0.105)
-    oval(eye, '#1b1430', -0.034, -0.004, side * 0.161, 0.153, 0.176, 0.088)
-    oval(eye, '!#fffdf0', -0.097, 0.083, side * 0.238, 0.062)
-    oval(eye, '!#ffffff', 0.036, -0.065, side * 0.246, 0.028)
+    oval(eye, ink, -0.026, -0.021, side * 0.146, 0.188, 0.22, 0.086)
+    oval(eye, '!#ffffff', -0.096, 0.061, side * 0.224, 0.046)
     eyes.push(eye)
     oval(root, '#ff9984', -0.754, -0.171, side * 0.477, 0.12, 0.058, 0.032)
     const fin = group(root, -0.415, -0.079, 0.51 * side)

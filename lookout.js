@@ -11,14 +11,14 @@ function hand(parent, side) {
   for (const y of [-0.225, -0.12]) pole(arm, brass, 0, y, 0, 0.133, 0.023)
   oval(arm, monkeyFur, 0, -0.047, 0, 0.104, 0.178, 0.09)
   oval(arm, monkeyFur, 0, 0.062, 0, 0.135, 0.119, 0.097)
-  oval(arm, '#ffc18a', -0.109, 0.082, -0.023, 0.055, 0.096, 0.057).rotation.z = 0.47
+  oval(arm, monkeyFur, -0.109, 0.082, -0.023, 0.055, 0.096, 0.057).rotation.z = 0.47
   ring(arm, brass, 0, -0.174, 0.13, 0.061, 0.012)
   oval(arm, '#165965', 0, -0.174, 0.129, 0.057, 0.057, 0.011)
   box(arm, '#ffe780', 0, -0.174, 0.145, 0.035, 0.065, 0.01).rotation.z = -0.46
   batch(arm)
   const fingers = group(wrist, 0, 0.129, 0)
   for (let i = -1; i <= 1; i++) {
-    oval(fingers, '#e6995f', i * 0.076, 0.038, 0, 0.046, i ? 0.103 : 0.126, 0.054).rotation.z = -i * 0.135
+    oval(fingers, monkeyFur, i * 0.076, 0.038, 0, 0.046, i ? 0.103 : 0.126, 0.054).rotation.z = -i * 0.135
   }
   batch(fingers)
   return { wrist, fingers }

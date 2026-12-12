@@ -251,11 +251,12 @@ export async function createSea(canvas) {
     player.root.visible = cover
     if (cover) {
       const scale = Math.min(1, ratio / 1.52)
-      player.root.position.set(0.064 * span * 3.6, -2.22 * scale - 0.33, -3.6)
+      const offset = 0.057 + 0.025 * (1 - smoothstep(ratio, 1.25, 1.58))
+      player.root.position.set(offset * span * 3.6, -2.22 * scale - 0.14, -3.6)
       player.root.scale.setScalar(scale)
       player.root.rotation.y = -0.18
       player.animate(t, 0, false, true)
-      buddy(0.81, 0.475, 0.68 * scale, 4.55, -0.49, true)
+      buddy(0.825, 0.475, 0.68 * scale, 4.55, -0.49, true)
       show('luna', 0.842, 0.79, 0.229, 2.8, 0.56, -0.1)
     } else if (art === 'reef' || art === 'school') {
       buddy(0.75, 0.422, 0.636, 4.35, -0.49, art === 'reef' || s.id === 'joke')

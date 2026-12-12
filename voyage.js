@@ -86,7 +86,12 @@ export class Voyage {
     let event
     w.player.root.visible = step.id === 'title'
     if (w.player.root.visible) {
-      w.player.root.position.x = w.camera.aspect < 1 ? 0.55 : 0.08
+      // Fit Kiki between the button and Finn's face on narrower covers.
+      const narrow = clamp((1.6 - w.camera.aspect) / 0.6, 0, 1)
+      const portrait = w.camera.aspect < 1
+      w.player.root.position.x = portrait ? 0.55 : lerp(-0.255, -0.005, narrow)
+      w.player.root.position.z = portrait ? 3.33 : lerp(3.33, 2.82, narrow)
+      w.player.root.rotation.y = -0.185
       w.player.animate(this.time, 0, false, true)
     }
     hull.position.y = 0.48 + Math.sin(this.time * 1.58) * 0.037

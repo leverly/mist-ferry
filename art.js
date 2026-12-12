@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { cast } from './cast.js'
-import { coatMaterial, whiskerCoat, irisMaterial, knit } from './surfaces.js'
+import { coatMaterial, ink, storyMaterial, knit } from './surfaces.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -236,15 +236,62 @@ function cap(h) {
   anchor(hat, 0, 0.24, 0.834)
   batch(hat)
 }
-const pupil = new T.MeshStandardMaterial({ color: '#150e19', roughness: 0.24 })
-export const monkeyFur = '#8b432b'
-export const monkeyCoat = '#108f91'
+export const monkeyFur = '#50516c'
+export const monkeyCoat = '#ff7025'
 const furStyles = {
-  monkey: { coat: monkeyFur, chest: '#ffcf98', eyes: '#bd6d23', width: 0.97 },
-  otter: { coat: '#a7512a', chest: '#ffdfac', eyes: '#4eaca8', width: 1.015 },
-  fox: { coat: '#dc491c', chest: '#fff0cc', eyes: '#98b948', width: 0.94 },
-  dot: { coat: '#e2ac87', chest: '#fff6e2', eyes: '#7291be', width: 0.901 },
-  pip: { coat: '#946452', chest: '#fff0d3', eyes: '#c57a36', width: 0.92 },
+  monkey: { coat: monkeyFur },
+  otter: { coat: '#b76a44', chest: '#ffe5cb', width: 1.015 },
+  fox: { coat: '#f57333', chest: '#fff2dc', width: 0.94 },
+  dot: { coat: '#efbfab', chest: '#fff6ec', width: 0.901 },
+  pip: { coat: '#ac7967', chest: '#fff0dd', width: 0.92 },
+}
+
+// Project the peach markings onto the front hemisphere. The eyes, brows
+// and smile have their own geometry so their poses can change independently.
+function kikiHead(head) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const paint = canvas.getContext('2d')
+  paint.fillStyle = monkeyFur
+  paint.fillRect(0, 0, 512, 512)
+  paint.fillStyle = '#ffe7da'
+  paint.beginPath()
+  paint.moveTo(256, 172)
+  paint.bezierCurveTo(318, 65, 510, 177, 400, 312)
+  paint.bezierCurveTo(418, 384, 334, 427, 256, 427)
+  paint.bezierCurveTo(178, 427, 94, 384, 112, 312)
+  paint.bezierCurveTo(2, 177, 194, 65, 256, 172)
+  paint.fill()
+  for (const x of [144, 368]) {
+    const blush = paint.createRadialGradient(x, 333, 0, x, 333, 34)
+    blush.addColorStop(0, '#ffb9b9')
+    blush.addColorStop(1, '#ffa4a400')
+    paint.fillStyle = blush
+    paint.fillRect(x - 34, 299, 68, 68)
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const geo = new T.SphereGeometry(1, 96, 80, -Math.PI / 2)
+  const { position, uv } = geo.attributes
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i)
+    const y = position.getY(i)
+    const z = position.getZ(i)
+    // Sweep the crown into a single lock, continuous with the skull.
+    const sweep = T.MathUtils.smoothstep(y, 0.66, 1) ** 2
+    const px = x * 1.03 + 0.54 * sweep
+    const py = y * 0.96 + sweep * (0.046 + x * 0.14)
+    position.setXYZ(i, px, py, z * 0.83)
+    const u = z < 0 ? Math.round(uv.getX(i)) : 0.5 + px / 2.25
+    uv.setXY(i, u, 0.5 + py / 2.25)
+  }
+  geo.computeVertexNormals()
+  mesh(head, geo, storyMaterial({ map }), 0, 0, 0)
+  const smile = group(head, 0, -0.377, 0.762)
+  const coral = storyMaterial({ color: '#e25154' })
+  cord(smile, coral, [[-0.102, 0, 0.004], [0, -0.018, -0.002], [0.075, 0.001, 0.006], [0.106, 0.034, 0.02]], 0.015)
+  oval(smile, coral, -0.102, 0, 0.004, 0.015)
+  oval(smile, coral, 0.106, 0.034, 0.02, 0.015)
 }
 
 // A continuous head surface with a broad cheek plane and a tapered chin.
@@ -256,8 +303,7 @@ function sculptHead(head, kind) {
   const colors = []
   const chest = new T.Color(style.chest)
   const base = new T.Color(style.coat)
-  const dark = new T.Color('#612717')
-  const rose = new T.Color('#fc7050')
+  const rose = new T.Color('#ff868e')
   const smooth = T.MathUtils.smoothstep
   for (let i = 0; i < position.count; i++) {
     const px = position.getX(i),
@@ -280,21 +326,16 @@ function sculptHead(head, kind) {
         : kind === 'dot'
           ? 0.49 * Math.exp((-ax * ax) / 0.044)
           : 0
-    const mask =
-      kind === 'monkey'
-        ? 0.58 - 2.5 * (ax - 0.32) ** 2
-        : -0.24 + stripe + 0.14 * Math.exp((-ax * ax) / 0.059) + blaze
+    const mask = -0.24 + stripe + 0.14 * Math.exp((-ax * ax) / 0.059) + blaze
     col.lerp(chest, (1 - smooth(y, mask - 0.073, mask + 0.045)) * face)
     const blush = Math.exp(-(((ax - 0.58) / 0.23) ** 2 + ((y + 0.17) / 0.126) ** 2))
-    col.lerp(rose, blush * face * 0.39)
-    col.lerp(dark, socket * 0.81 * face)
+    col.lerp(rose, blush * face * 0.55)
     col.multiplyScalar(1 - 0.3 * smooth(-py, 0.51, 1))
     colors.push(col.r, col.g, col.b)
   }
   geo.computeVertexNormals()
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   mesh(head, geo, coatMaterial, 0, 0, 0)
-  whiskerCoat(head, geo)
 }
 function tuft(parent, color, x, y, z, dx, dy, dz, width) {
   const direction = new T.Vector3(dx, dy, dz)
@@ -320,11 +361,9 @@ function makeEar(head, kind, s, fur) {
     inner.rotation.x = -0.236
     inner.scale.z = 0.45
   } else if (kind === 'monkey') {
-    e.position.set(s * 0.94, 0.015, -0.045)
-    oval(e, fur, 0, 0, 0, 0.447, 0.456, 0.2)
-    oval(e, '#ffbc83', 0, 0, 0.098, 0.343, 0.35, 0.146)
-    oval(e, '#d87556', 0, 0, 0.181, 0.229, 0.237, 0.08)
-    oval(e, '#ffb384', -s * 0.085, -0.094, 0.216, 0.119)
+    e.position.set(s * 0.974, -0.14, 0.045)
+    oval(e, fur, 0, 0, 0, 0.253, 0.33, 0.174)
+    oval(e, '#22253d', 0, 0, 0.098, 0.158, 0.231, 0.093)
   } else if (kind === 'otter') {
     oval(e, fur, 0, 0.045, 0, 0.267, 0.259, 0.175)
     oval(e, '#58261f', 0, 0.06, 0.118, 0.177, 0.169, 0.073)
@@ -341,84 +380,49 @@ function makeEar(head, kind, s, fur) {
   }
   return e
 }
-function face(h, kind) {
-  const style = furStyles[kind]
-  const isBunny = kind === 'pip' || kind === 'dot'
-  const eyes = [],
-    lids = [],
-    brows = [],
-    irises = []
-  sculptHead(h, kind)
-  const irisGlass = irisMaterial(style.eyes)
-  const detailing = group(h)
+function expression(h, kind) {
+  const kiki = kind === 'monkey'
+  const eyes = [], lids = [], brows = [], irises = []
   for (const s of [-1, 1]) {
-    const eye = group(h, s * 0.39, 0.066, 0.656)
+    const eye = kiki ? group(h, s * 0.295, -0.132, 0.769) : group(h, s * 0.39, 0.066, 0.669)
     eyes.push(eye)
-    eye.rotation.y = s * 0.259
-    eye.rotation.z = -s * 0.082
-    const lid = group(h, s * 0.39, 0.066, 0.747)
+    eye.rotation.y = s * 0.28
+    const lid = group(h, eye.position.x, eye.position.y, eye.position.z + 0.064)
     lid.rotation.y = eye.rotation.y
-    cord(
-      lid,
-      '#421b25',
-      [
-        [-0.19, 0.026, -0.038],
-        [0, -0.026, 0.043],
-        [0.19, 0.026, -0.038],
-      ],
-      0.019,
-    )
+    cord(lid, ink, [[-0.139, 0.017, -0.024], [0, -0.023, 0], [0.139, 0.017, -0.024]], 0.014)
     lid.visible = false
     lids.push(lid)
-    oval(eye, '#53212a', 0, 0.009, -0.015, 0.224, 0.257, 0.111)
-    oval(eye, '#fff8e7', 0, -0.005, 0.005, 0.214, 0.239, 0.114)
-    const iris = group(eye, -s * 0.029, 0.006, 0.093)
+    const socket = group(eye)
+    if (kiki) socket.scale.setScalar(0.84)
+    oval(socket, ink, 0, 0.017, -0.008, 0.19, 0.232, 0.089)
+    oval(socket, '!#fffaf8', 0, 0, 0.008, 0.187, 0.226, 0.088)
+    const iris = group(socket, -s * 0.017, -0.019, 0.088)
     irises.push(iris)
-    oval(iris, '#311c25', 0, 0, 0, 0.161, 0.191, 0.059)
-    oval(iris, irisGlass, 0, -0.008, 0.018, 0.145, 0.172, 0.054)
-    oval(iris, pupil, 0, 0.017, 0.042, 0.113, 0.14, 0.058)
-    oval(iris, '!#fffdf9', -0.049, 0.084, 0.099, 0.033, 0.036, 0.018)
-    oval(iris, '!#ffe9b1', -0.089, 0.059, 0.092, 0.009)
-    cord(
-      eye,
-      '#411d24',
-      [
-        [-0.181, 0.124, 0.046],
-        [-0.116, 0.197, 0.051],
-        [0, 0.24, 0.039],
-        [0.119, 0.198, 0.052],
-        [0.183, 0.118, 0.045],
-      ],
-      0.014,
-    )
-    oval(iris, '!#ffefbf', 0.058, -0.043, 0.095, 0.018)
-    oval(iris, '!#e5fafa', -0.089, 0.021, 0.081, 0.013)
-    const brow = group(h, s * 0.403, 0.389, 0.648)
+    oval(iris, ink, 0, 0, 0, 0.136, 0.174, 0.044)
+    oval(iris, '!#ffffff', -0.049, 0.058, 0.042, 0.031, 0.037, 0.01)
+    const brow = kiki ? group(h, s * 0.32, 0.24, 0.79) : group(h, s * 0.399, 0.37, 0.685)
     brows.push(brow)
-    cord(
-      brow,
-      kind === 'pip' ? cream : '#502321',
-      [
-        [-s * 0.128, -0.013, 0.054],
-        [-s * 0.058, 0.024, 0.039],
-        [0, 0.033, 0.021],
-        [s * 0.069, 0.031, -0.014],
-        [s * 0.139, -0.004, -0.067],
-      ],
-      0.03,
-    )
-    if (kind === 'fox' || kind === 'dot') {
-      cord(
-        eye,
-        '#4c1b23',
-        [
-          [s * 0.087, 0.211, 0.044],
-          [s * 0.167, 0.173, 0.017],
-          [s * 0.26, 0.193, -0.016],
-        ],
-        0.019,
-      )
-    }
+    brow.rotation.y = s * 0.344
+    const arc = group(brow)
+    if (kiki) arc.scale.setScalar(0.78)
+    cord(arc, ink, [[-0.104, 0, 0], [-0.055, 0.027, 0.007], [0.02, 0.03, 0.01], [0.104, -0.005, 0]], 0.019)
+    oval(arc, ink, -0.104, 0, 0, 0.019)
+    oval(arc, ink, 0.104, -0.005, 0, 0.019)
+  }
+  return { eyes, lids, irises, brows }
+}
+
+function face(h, kind) {
+  const features = expression(h, kind)
+  if (kind === 'monkey') {
+    kikiHead(h)
+    return features
+  }
+  const style = furStyles[kind]
+  const isBunny = kind === 'pip' || kind === 'dot'
+  sculptHead(h, kind)
+  const detailing = group(h)
+  for (const s of [-1, 1]) {
     if (kind === 'otter' || kind === 'fox') {
       for (let i = 0; i < 3; i++) {
         const dy = -0.019 - i * 0.119
@@ -434,13 +438,6 @@ function face(h, kind) {
           0.139,
         )
       }
-    }
-    if (kind === 'monkey') {
-      for (let j = 0; j < 3; j++) {
-        oval(detailing, '#b56435', s * (0.52 + j * 0.043), -0.16 + 0.04 * (j % 2), 0.742 - j * 0.026, 0.012)
-      }
-      oval(detailing, '#74341d', s * 0.059, -0.145, 0.975, 0.03, 0.041, 0.018).rotation.z = s * 0.42
-      continue
     }
     const cheek = oval(detailing, style.chest, s * 0.235, -0.239, 0.837, 0.271, 0.164, 0.152)
     cheek.rotation.y = s * 0.28
@@ -483,22 +480,12 @@ function face(h, kind) {
     if (isBunny) box(mouth, '#fffdf7', s * 0.044, -0.079, 0.049, 0.083, 0.109, 0.04, 0.022)
     else oval(mouth, '#642b27', s * 0.227, 0.004, 0.022, 0.029, 0.019, 0.016)
   }
-  const nose = oval(h, isBunny ? '#e56365' : pupil, 0, -0.103, 0.966, isBunny ? 0.115 : 0.164, 0.107, 0.099)
+  const nose = oval(h, isBunny ? '#e56365' : ink, 0, -0.103, 0.966, isBunny ? 0.115 : 0.164, 0.107, 0.099)
   nose.geometry = sphere.clone()
   const p = nose.geometry.attributes.position
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 + p.getY(i) * 0.36))
   nose.geometry.computeVertexNormals()
-  if (kind === 'monkey') {
-    nose.visible = false
-    mouth.position.z = 0.955
-    const hat = group(detailing, 0, 0.624, -0.07)
-    hat.rotation.z = -0.14
-    oval(hat, monkeyCoat, 0, 0.019, 0, 0.811, 0.464, 0.771)
-    oval(hat, '#0c6068', 0, -0.054, 0.443, 0.843, 0.083, 0.55)
-    oval(hat, brass, 0, 0.477, 0, 0.105, 0.066, 0.105)
-    ring(hat, brass, 0, 0.157, 0.731, 0.134, 0.022)
-    box(hat, '#ffdc64', 0, 0.16, 0.76, 0.105, 0.105, 0.044).rotation.z = Math.PI / 4
-  } else oval(h, '!#ffdfbd', -0.034, -0.061, 1.055, 0.044, 0.012, 0.007)
+  oval(h, '!#ffdfbd', -0.034, -0.061, 1.055, 0.034, 0.012, 0.007)
   if (kind === 'dot') {
     const bow = group(detailing, -0.608, 0.645, 0.385)
     for (const s of [-1, 1])
@@ -531,11 +518,12 @@ function face(h, kind) {
       0.121,
     )
   batch(detailing)
-  return { eyes, lids, mouth, irises, brows }
+  return { ...features, mouth }
 }
 
 export function animal(parent, role, x, y, z, size = 1) {
   const kind = cast[role].model
+  const kiki = kind === 'monkey'
   const fur = furStyles[kind]?.coat ?? '#ffbb30'
   const coat = { monkey: monkeyCoat, otter: navy, dot: '#a33862', pip: '#3265a1', fox: '#247479', duck: fur }[
     kind
@@ -547,15 +535,21 @@ export function animal(parent, role, x, y, z, size = 1) {
   const ears = [],
     arms = []
   shadow(root, 0, 0.018, 0, 3.3, 1.85)
-  const jacket = knit(coat)
+  const jacket = kiki ? storyMaterial({ color: coat }) : knit(coat)
   oval(body, jacket, 0, 0.78, 0, 0.694, 0.811, 0.558)
-  oval(body, cream, 0, 0.75, 0.337, 0.478, 0.618, 0.26)
+  if (!kiki) oval(body, cream, 0, 0.75, 0.337, 0.478, 0.618, 0.26)
   for (const s of [-1, 1]) {
     oval(body, fur, s * 0.36, 0.147, 0.143, 0.287, 0.169, 0.333)
     const arm = group(body, s * 0.57, 1.06, 0)
     arms.push(arm)
-    oval(arm, jacket, 0, -0.237, 0, 0.201, 0.393, 0.221)
-    pole(arm, brass, 0, -0.474, 0, 0.192, 0.057)
+    if (kiki) {
+      oval(arm, jacket, 0, -0.137, 0, 0.205, 0.303, 0.221)
+      oval(arm, fur, 0, -0.454, 0, 0.16, 0.263, 0.164)
+      if (s > 0) arm.scale.y = 1.27
+    } else {
+      oval(arm, jacket, 0, -0.237, 0, 0.201, 0.393, 0.221)
+      pole(arm, brass, 0, -0.474, 0, 0.192, 0.057)
+    }
     oval(arm, fur, 0, -0.632, 0, 0.18, 0.213, 0.18)
     if (kind !== 'duck') {
       oval(arm, fur, -s * 0.15, -0.618, 0.081, 0.09, 0.129, 0.091)
@@ -569,9 +563,6 @@ export function animal(parent, role, x, y, z, size = 1) {
   if (kind === 'duck') {
     oval(head, fur, 0, 0, 0, 0.973, 0.837, 0.796)
     for (const s of [-1, 1]) {
-      oval(head, cream, s * 0.365, 0.04, 0.682, 0.207, 0.227, 0.113)
-      oval(head, pupil, s * 0.34, 0.04, 0.76, 0.133, 0.168, 0.085)
-      oval(head, '!#ffffff', s * 0.34 - 0.038, 0.109, 0.839, 0.037)
       oval(head, '#f08c49', s * 0.55, -0.16, 0.63, 0.12, 0.062, 0.04)
     }
     oval(head, '#ff7423', 0, -0.136, 0.85, 0.37, 0.084, 0.32)
@@ -603,21 +594,15 @@ export function animal(parent, role, x, y, z, size = 1) {
       tuft(tail, fur, 0, 0, 0, 1.52, 0.78, -0.08, 0.433)
       tuft(tail, cream, 0.964, 0.487, -0.069, 0.38, 0.87, 0, 0.286)
     }
-    if (kind === 'monkey') {
-      tail = group(body, -0.36, 0.29, -0.37)
-      cord(
-        tail,
-        fur,
-        [
-          [0, 0, 0],
-          [-0.71, 0.16, 0],
-          [-0.99, 0.65, 0],
-          [-0.77, 0.91, 0],
-          [-0.55, 0.78, 0],
-        ],
-        0.096,
-      )
-      oval(tail, '#ed9e64', -0.55, 0.78, 0, 0.105)
+    if (kiki) {
+      oval(body, fur, 0, 1.178, 0.404, 0.17, 0.194, 0.125)
+      cord(body, '!#fffaf8', [
+        [-0.197, 1.225, 0.439],
+        [-0.142, 1.121, 0.508],
+        [0, 1.071, 0.548],
+        [0.142, 1.121, 0.508],
+        [0.197, 1.225, 0.439],
+      ], 0.028)
     }
     if (kind === 'dot') {
       const journal = group(arms[0], 0.05, -0.49, 0.21)
@@ -625,9 +610,9 @@ export function animal(parent, role, x, y, z, size = 1) {
       box(journal, brass, -0.14, 0, 0.064, 0.04, 0.54, 0.02)
       ring(journal, cream, 0.04, 0.07, 0.067, 0.091, 0.015)
     }
-    const scarf = { monkey: '#ffaf21', dot: '#f8bc46', pip: '#69ccb8', otter: '#c53321', fox: '#cb1337' }[
-      kind
-    ]
+  }
+  if (!kiki && kind !== 'duck') {
+    const scarf = { dot: '#f8bc46', pip: '#69ccb8', otter: '#c53321', fox: '#cb1337' }[kind]
     neckwear = group(body)
     const wool = knit(scarf)
     const folds = group(neckwear)
@@ -648,7 +633,7 @@ export function animal(parent, role, x, y, z, size = 1) {
       oval(body, brass, s * 0.36, 0.428, 0.44, 0.04)
     }
   }
-  const { eyes = [], lids = [], mouth, irises = [], brows = [] } = kind === 'duck' ? {} : face(head, kind)
+  const { eyes, lids, mouth, irises, brows } = kind === 'duck' ? expression(head, kind) : face(head, kind)
   const phase = random() * 6
   return {
     root,
@@ -660,6 +645,7 @@ export function animal(parent, role, x, y, z, size = 1) {
       const b = Math.sin(t * 2.5 + phase)
       head.position.y = 2.03 + b * 0.021 + (listening ? 0.06 : 0)
       head.rotation.z = 0.04 * Math.sin(t * 1.6 + phase) + (listening ? 0.16 : 0)
+      if (kiki) head.rotation.z += 0.072
       head.rotation.x = (worried ? 0.088 : -0.045) + 0.031 * b + intensity * 0.084
       head.rotation.y = 0.057 * Math.sin(t * 0.96 + phase) + (listening ? -0.127 : 0)
       body.scale.y = 1 + 0.012 * b
@@ -676,11 +662,11 @@ export function animal(parent, role, x, y, z, size = 1) {
       })
       for (const [i, brow] of brows.entries()) {
         const s = i === 0 ? -1 : 1
-        brow.position.y = 0.368 + 0.027 * b + 0.069 * intensity + (listening && i === 0 ? 0.082 : 0)
+        brow.position.y = (kiki ? 0.24 : 0.368) + 0.027 * b + 0.069 * intensity + (listening && i === 0 ? 0.082 : 0)
         brow.rotation.z = -s * (worried ? 0.43 : 0.128 + 0.09 * b)
         irises[i].position.x =
-          -s * 0.029 + (listening ? 0.016 : 0.013 * glance - 0.018 * Math.sin(t * 0.96 + phase))
-        irises[i].position.y = 0.012 + (worried ? -0.043 : 0.017 * b)
+          -s * 0.017 + (listening ? 0.016 : 0.013 * glance - 0.018 * Math.sin(t * 0.96 + phase))
+        irises[i].position.y = -0.019 + (worried ? -0.013 : 0.009 * b)
       }
       if (mouth) {
         mouth.scale.y = (worried ? 0.31 : 0.64) + intensity * 0.86
@@ -691,6 +677,7 @@ export function animal(parent, role, x, y, z, size = 1) {
       if (tail) tail.rotation.z = 0.139 * Math.sin(t * 2.26)
       if (beak) beak.position.y = -0.225 - intensity * 0.157
       arms[1].rotation.z = wave ? 2.34 + Math.sin(t * 7) * 0.36 : 0.25 + 0.057 * b
+      if (kiki && wave) arms[1].rotation.z = 2.03 + Math.sin(t * 6) * 0.19
     },
   }
 }

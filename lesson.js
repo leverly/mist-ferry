@@ -98,7 +98,7 @@ export const stages = [
     part: 0,
     shot: 'captain',
     line: 'Kiki! My little monkey! Ready to be my lookout?',
-    hint: '你是小猴奇奇。和芬恩船长打个招呼',
+    hint: '你是小猿奇奇。和芬恩船长打个招呼',
     say: ['Yes, Captain!', 'Hello!'],
     accept: /yes|hello|hi\b|sure|okay|captain/i,
   },

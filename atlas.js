@@ -138,7 +138,7 @@ export function createAtlas(renderer, actors, { missions, landmarks, unlockAt, u
       ? '奇奇的航海日志　' + done + ' / 6'
       : done
         ? '已点亮　' + missions[done - 1].reward
-        : '你是小猴奇奇　·　' + (underwater ? '潜艇瞭望员' : '今晚的瞭望员')
+        : '你是小猿奇奇　·　' + (underwater ? '潜艇瞭望员' : '今晚的瞭望员')
     $('goal').textContent = current.place + ' · ' + current.goal
     paintChart(done, underwater)
     document.querySelectorAll('.stop').forEach((stop, i) => {

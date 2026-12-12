@@ -2,7 +2,7 @@
 export const cast = {
   player: {
     name: '奇奇', english: 'Kiki', model: 'monkey', voice: 'af_sky', speed: 0.88,
-    profile: '小猴瞭望员，善于观察，遇到危险会主动带队。',
+    profile: '小猿瞭望员，善于观察，遇到危险会主动带队。',
   },
   finn: {
     name: '芬恩船长', english: 'Finn', model: 'otter', voice: 'am_michael', speed: 0.94,

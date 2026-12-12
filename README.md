@@ -2,7 +2,7 @@
 
 为小学生设计的第一人称英语探险网页游戏，建议横屏游玩。进度仅在本轮保留。
 
-- [第一集《雾里的末班船》](https://leverly.github.io/mist-ferry/)　扮演小猴瞭望员奇奇，跟随水獭船长 Finn，接上兔子姐弟 Dot 和 Pip，在鸭妈妈 Rue 的帮助下寻找点灯人 Ember。
+- [第一集《雾里的末班船》](https://leverly.github.io/mist-ferry/)　扮演小猿瞭望员奇奇，跟随水獭船长 Finn，接上兔子姐弟 Dot 和 Pip，在鸭妈妈 Rue 的帮助下寻找点灯人 Ember。
 - [第二集《那条鱼有一万条尾巴》](https://leverly.github.io/mist-ferry/sea.html)　跟皮普潜入鱼群，拖动探照灯找月牙尾巴、渔网和缝隙，敲响舷窗，驾驶潜艇带领鱼群穿过沉船。
 
 ## 打开方式
