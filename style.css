@@ -67,6 +67,54 @@ svg {
   color: #ffea8f;
   animation: beat 1.2s infinite;
 }
+#rings {
+  position: absolute;
+  top: max(14vh, 80px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  font-size: clamp(18px, 3.5vh, 32px);
+  color: #12234099;
+}
+#rings svg {
+  stroke: #fff4bc;
+}
+#rings .lit {
+  color: #ffc139;
+  filter: drop-shadow(0 0 10px #ffae2b);
+  animation: beat .5s;
+}
+#rings .miss {
+  opacity: .35;
+}
+#teaser {
+  position: absolute;
+  inset: 0;
+  border-block: 3vh solid #090f23;
+  text-align: center;
+  padding-top: 4vh;
+  text-shadow: 0 3px 12px #0e183d;
+}
+#teaser span {
+  color: #ffedaa;
+  font-size: clamp(16px, 2.5vh, 24px);
+  font-weight: 700;
+  letter-spacing: .23em;
+}
+#teaser h2 {
+  font-size: clamp(32px, min(8vh, 9vw), 96px);
+  margin: 1.5vh 0;
+  color: #ffe598;
+  letter-spacing: .06em;
+  animation: reveal .65s ease-out;
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(-12px) scale(.89); }
+}
+@media (max-width: 800px) {
+  #teaser { padding-top: 11vh; }
+}
 #answers .prompt {
   background: #0c2137c9;
   color: white;

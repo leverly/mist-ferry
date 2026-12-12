@@ -1,0 +1,119 @@
+import * as T from 'three'
+import { batch, box, brass, glow, group, oval, pole, random, ring } from './art.js'
+import { nightSky } from './ride.js'
+
+const ink = '#182348'
+const lit = '!#ffed94'
+
+function carriage(scene, paint, engine = false) {
+  const car = group(scene)
+  const body = group(car)
+  box(body, ink, 0, -0.53, 0, 3.98, 0.25, 1.68, 0.1)
+  box(body, brass, 0, -0.39, 0, 3.82, 0.09, 1.66)
+  if (engine) {
+    // Boiler, chimney and headlamp
+    pole(body, paint, -0.55, 0.29, 0, 0.72, 2.6).rotation.z = Math.PI / 2
+    for (const x of [-1.77, -1.41, -0.33, 0.36]) {
+      ring(body, brass, x, 0.29, 0, 0.71, 0.052).rotation.y = Math.PI / 2
+    }
+    pole(body, ink, -1.2, 1.25, 0, 0.21, 0.77, 0.37)
+    pole(body, brass, -1.2, 1.65, 0, 0.41, 0.12)
+    oval(body, lit, -1.93, 0.32, 0, 0.24)
+    glow(car, -2.1, 0.32, 0, 3.7)
+    box(body, '#bd303b', 1.14, 0.62, 0, 1.35, 2.1, 1.54, 0.15)
+    box(body, lit, 1.14, 0.91, 0, 0.94, 0.88, 1.58, 0.13)
+    box(body, ink, 1.14, 1.75, 0, 1.78, 0.29, 1.99, 0.13)
+  } else {
+    box(body, paint, 0, 0.48, 0, 3.67, 1.78, 1.6, 0.18)
+    box(body, ink, 0, 1.44, 0, 3.93, 0.4, 1.88, 0.19)
+    box(body, brass, 0, 1.26, 0, 3.83, 0.1, 1.78)
+    box(body, brass, 0, 0.01, 0, 3.67, 0.08, 1.63)
+    for (const x of [-1.21, -0.4, 0.4, 1.21]) {
+      box(body, brass, x, 0.64, 0, 0.7, 0.96, 1.64, 0.12)
+      box(body, lit, x, 0.64, 0, 0.57, 0.83, 1.67, 0.11)
+      glow(car, x, 0.62, 0.87, 1.95, '#ffc840', 0.5)
+    }
+    box(body, ink, 0, 0.44, 0, 3.71, 1.63, 0.88, 0.14)
+    oval(body, lit, 1.86, 0.77, 0, 0.05, 0.28, 0.28)
+    glow(car, 1.93, 0.77, 0, 2)
+  }
+  batch(body)
+  for (const x of [-1.2, 1.2]) {
+    const wheel = group(car, x, -0.65, 0.73)
+    oval(wheel, ink, 0, 0, 0, 0.53, 0.53, 0.18)
+    ring(wheel, brass, 0, 0, 0.15, 0.45, 0.065)
+    oval(wheel, brass, 0, 0, 0.18, 0.12)
+    for (let i = 0; i < 4; i++) box(wheel, brass, 0, 0, 0.16, 0.058, 0.9, 0.044).rotation.z = i * Math.PI / 4
+    batch(wheel)
+    wheel.name = 'wheel'
+  }
+  return car
+}
+
+export class CloudExpress {
+  constructor() {
+    const scene = new T.Scene()
+    const camera = new T.PerspectiveCamera(40, 1, 0.1, 100)
+    this.scene = scene
+    this.camera = camera
+    nightSky(scene, camera, '#aa82c9')
+    scene.fog = new T.FogExp2('#7467b3', 0.014)
+    this.cars = ['#126e74', '#2d70b7', '#249874', '#ea243a'].map((paint, i) =>
+      carriage(scene, paint, i === 0))
+    this.clouds = group(scene)
+    for (let layer = 0; layer < 3; layer++) {
+      for (let i = -16; i <= 16; i++) {
+        const y = -5.6 + random() * 1.5 - layer * 1.6
+        const z = 4 - layer * 12 - random() * 4
+        const radius = 1.7 + random() * 1.8
+        oval(this.clouds, ['#484d96', '#8f82c0', '#cfb6ed'][layer], i * 2.7, y, z,
+          radius * 1.7, radius, radius, true)
+      }
+    }
+    batch(this.clouds)
+    this.puffs = Array.from({ length: 8 }, () => oval(scene, '#dfcef5', 0, 0, 0, 1))
+    this.dust = group(scene)
+    for (let i = 0; i < 115; i++) {
+      oval(this.dust, lit, random() * 26 - 13, -1.25 - random() ** 3, random() * 2 - 1,
+        0.03 + random() * 0.23, 0.026, 0.026, true)
+    }
+    batch(this.dust)
+  }
+  draw(step, elapsed, world) {
+    const { camera, scene } = this
+    const title = step === 'preview'
+    const t = step === 'express' ? elapsed : step === 'runaway' ? 5 + elapsed : 9.5 + elapsed
+    const split = Math.max(t - 5, 0)
+    const close = T.MathUtils.smoothstep(split, 0, 4.5)
+    camera.aspect = world.camera.aspect
+    const framing = Math.min(1.8, Math.max(1, 1.58 / camera.aspect))
+    camera.position.set(0, 0, (17 - 7 * close) * framing)
+    camera.fov = 40
+    camera.updateProjectionMatrix()
+    this.clouds.position.x = t * 0.8
+    const lead = -2.5 - t * 1.7 - split * 2.3
+    this.cars.forEach((car, i) => {
+      const red = i === 3
+      const x = red && split ? 1.6 + split * 2.8 : lead + i * 4.2
+      car.position.x = x - close * (1.6 + split * 2.8)
+      car.position.y = Math.sin(t * 2.1 - i * 0.8) * 0.17 + 0.36
+      if (red) {
+        car.position.y += 1.28 * Math.sin(close * Math.PI) - 0.9 * close
+        car.rotation.y = -0.52 * close
+      }
+      car.rotation.z = 0.06 * Math.cos(t * 2.1 - i * 0.8)
+      for (const child of car.children) {
+        if (child.name === 'wheel') child.rotation.z = red && split ? 22 - split * 6 : t * 4.4
+      }
+    })
+    this.puffs.forEach((puff, i) => {
+      const age = (i / this.puffs.length + t * 0.41) % 1
+      const curl = Math.sin(age * 17 + t * 2)
+      puff.position.set(this.cars[0].position.x - 1.2 + age * 6, 2 + Math.sqrt(age) * 2.5 + curl * 0.26, 0)
+      puff.scale.setScalar(0.12 + Math.sin(age * Math.PI) * 0.52)
+    })
+    this.dust.position.x = title ? 8 - elapsed * 3 : (t % 2) * 1.4
+    this.dust.position.y = -close
+    world.renderer.render(scene, camera)
+  }
+}

@@ -7,6 +7,7 @@ import { Voyage, lanes } from './voyage.js'
 import {
   audio,
   startMusic,
+  rideMusic,
   pauseSound,
   stopVoice,
   mute,
@@ -25,6 +26,7 @@ if (!$('lake').getContext('webgl2', { antialias: true, alpha: false })) {
 }
 const world = makeWorld($('lake'))
 const voyage = new Voyage(world)
+const finale = new URLSearchParams(location.search).has('finale')
 createAtlas(world)
 let actor,
   mapMode,
@@ -259,6 +261,7 @@ function openMap(mode) {
   mapMode = mode
   release()
   stopVoice()
+  if (voyage.step.id === 'glide') pauseSound()
   resetMic()
   $('game').hidden = true
   $('chapter').hidden = true
@@ -266,8 +269,9 @@ function openMap(mode) {
   chart(Math.min(completed, 5), completed, mode === 'review')
   if (mode === 'intro') narrate()
   if (mode === 'end') {
-    $('story').querySelector('strong').textContent = 'Two rabbits, one fox, and a valley full of light.'
-    $('story').querySelector('p').textContent = '你和五位伙伴守住了灯会。明年，我们还在这里见！'
+    $('goal').textContent = '六站全亮，平安返航！'
+    $('story').querySelector('strong').textContent = 'Everyone’s home, Captain!'
+    $('story').querySelector('p').textContent = '返航点亮 ' + voyage.ride.score + ' / 4 道光环　·　下一集《逆行的红车厢》'
     $('retell').hidden = true
     $('continue').textContent = '再玩一次'
   }
@@ -278,6 +282,7 @@ function closeMap() {
   $('atlas').hidden = true
   $('game').hidden = $('chapter').hidden = false
   if (mode === 'end') return start()
+  if (voyage.step.id === 'glide') startMusic()
   if (mode === 'intro') enter(index, false)
   else replay()
 }
@@ -318,10 +323,31 @@ function enter(i, introduce = true) {
   $('targets').replaceChildren()
   $('answers').replaceChildren()
   $('scope').hidden = !['close', 'bridge'].includes(step.shot)
-  $('steer').hidden = !step.drive
+  const riding = step.id === 'glide'
+  $('steer').hidden = !step.drive && !riding
+  $('rings').hidden = !riding
+  $('teaser').hidden = !step.teaser
+  $('teaser').querySelector('h2').hidden = step.id !== 'preview'
+  if (riding) {
+    $('rings').innerHTML = icon('star').repeat(calls.glide.length)
+    rideMusic(true)
+  }
+  if (step.id === 'home') {
+    rideMusic(false)
+    chime()
+    for (const hz of [370, 466, 554]) tone(hz, 1.65, 0.057, 4.25, hz * 1.04)
+  }
+  if (step.id === 'express') {
+    for (const hz of [370, 466, 554]) tone(hz, 1.4, 0.052, 2.6, hz * 0.97)
+  }
+  if (step.id === 'runaway') tone(880, 0.95, 0.09, 0, 220)
+  if (step.id === 'preview') [440, 554, 659, 988].forEach((hz, i) => tone(hz, 2.4, 0.09, i * 0.17))
   progress(step.part, completed)
+  if (riding) $('place').textContent = '极速返航 · 月牙港'
+  if (step.id === 'home' || step.teaser) $('place').textContent = '月牙港 · 航线图'
   line(step.line)
   hint(step.hint)
+  if (step.id === 'home') hint(step.hint + '　·　光环 ' + voyage.ride.score + ' / 4')
   if (step.say) respond(step)
   if (step.sequence) sequence(step)
   pinsForStep(step)
@@ -336,7 +362,7 @@ function enter(i, introduce = true) {
 function next() {
   enter(index + 1)
 }
-function start() {
+function start(fromFinale = false) {
   paused = false
   mapMode = null
   $('atlas').hidden = true
@@ -345,7 +371,13 @@ function start() {
   document.body.classList.add('playing')
   voyage.reset()
   startMusic()
-  enter(0)
+  rideMusic(false)
+  if (fromFinale) {
+    world.tickets.forEach((ticket) => (ticket.visible = false))
+    voyage.lid = 1
+    voyage.boarding.fill(1)
+    enter(stages.findIndex((step) => step.id === 'festival'), false)
+  } else enter(0)
 }
 function release() {
   drag = null
@@ -372,10 +404,11 @@ function resume() {
 }
 $('pause').onclick = () => pause()
 $('resume').onclick = resume
-$('restart').onclick = start
-$('play').innerHTML = icon('play') + '开始冒险'
+$('restart').onclick = () => start()
+$('play').innerHTML = icon('play') + (finale ? '从灯会开始' : '开始冒险')
+if (finale) document.querySelector('#cover p').textContent = '极速返航　·　下一集预告'
 $('play').disabled = false
-$('play').onclick = start
+$('play').onclick = () => start(finale)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
@@ -416,7 +449,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Enter' || e.code === 'Space') {
     e.preventDefault()
-    if (index < 0) return start()
+    if (index < 0) return start(finale)
     if (paused) return resume()
     if ($('prompt')) return showPhrases()
     return buttons.find((btn) => btn.isConnected && !btn.hidden && !btn.disabled)?.click()
@@ -451,7 +484,7 @@ function controls(dt) {
     (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0)
   const vertical = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))
   const roll = pad && Math.abs(pad.axes[0]) > 0.18 ? pad.axes[0] : horizontal
-  if (voyage.step.drive) {
+  if (voyage.step.drive || voyage.step.id === 'glide') {
     if (pad || horizontal) voyage.steering = roll
   } else look(-roll * dt, vertical * dt)
   if (!drag && !roll && !vertical) {
@@ -483,6 +516,20 @@ function loop(now) {
     controls(dt)
     const event = voyage.update(dt)
     if (event === 'arrived') next()
+    if (event === 'boost' || event === 'miss') {
+      const i = voyage.ride.next - 1
+      $('rings').children[i].classList.add(event === 'boost' ? 'lit' : 'miss')
+      if (event === 'boost') {
+        tone(392, 0.65, 0.12, 0, 1175)
+        chime()
+      }
+      line(calls.glide[i])
+      hint(['向右穿过光环', '急转向左', '回到河道中央', '抓紧！大浪来了！'][i])
+    }
+    if (event === 'splash') {
+      tone(180, 0.8, 0.25, 0, 42)
+      hint('平稳着水！月牙港就在前面')
+    }
     if (event === 'gate') {
       chime()
       line(calls.drive[voyage.leg - 1])
@@ -497,9 +544,9 @@ function loop(now) {
     if (index >= 0) {
       const { cut, elapsed, duration, step, leg } = voyage
       const fade = cut && elapsed < duration ? Math.sin((Math.PI * elapsed) / duration) ** 2 : 0
-      $('mist').style.opacity = fade
-      if (step.drive) {
-        const dx = lanes[leg] - world.hull.position.x
+      $('mist').style.opacity = step.id === 'home' ? Math.max(0, 1 - elapsed * 1.7) : fade
+      if (step.drive || step.id === 'glide') {
+        const dx = step.drive ? lanes[leg] - world.hull.position.x : voyage.ride.target - voyage.ride.x
         $('left').classList.toggle('guide', dx < -0.97)
         $('right').classList.toggle('guide', dx > 0.97)
       }
@@ -521,8 +568,11 @@ window.__game = () => ({
   x: world.hull.position.x,
   z: world.hull.position.z,
   progress: voyage.progress,
+  ride: voyage.step.id === 'glide' && {
+    x: voyage.ride.x, next: voyage.ride.next, distance: voyage.ride.distance, score: voyage.ride.score,
+  },
   calls: world.renderer.info.render.calls,
   triangles: world.renderer.info.render.triangles,
 })
-if (new URLSearchParams(location.search).has('autostart')) start()
+if (new URLSearchParams(location.search).has('autostart')) start(finale)
 requestAnimationFrame(loop)

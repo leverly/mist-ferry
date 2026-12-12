@@ -1,5 +1,6 @@
 import voices from './voices.js'
 let context, master, voiceSource, meter, levels
+let wind, rhythm
 const buffers = new Map()
 let speechToken = 0,
   listener
@@ -30,6 +31,34 @@ export function chime() {
   tone()
   tone(880, 0.85, 0.092, 0.14)
 }
+export function rideMusic(active) {
+  if (!context) return
+  wind?.stop()
+  wind = null
+  clearInterval(rhythm)
+  if (!active) return
+  const noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate)
+  const data = noise.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  wind = context.createBufferSource()
+  wind.buffer = noise
+  wind.loop = true
+  const filter = context.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = 850
+  const gain = context.createGain()
+  gain.gain.value = 0.09
+  wind.connect(filter).connect(gain).connect(master)
+  wind.start()
+  let beat = 0
+  const riff = [294, 440, 587, 740, 880, 740, 587, 440, 392, 494, 587, 784, 880, 659, 554, 440]
+  rhythm = setInterval(() => {
+    if (context.state !== 'running') return
+    if (beat % 4 === 0) tone(142, 0.26, 0.14, 0, 44)
+    tone(riff[beat], 0.36, audio.talking ? 0.024 : 0.053)
+    beat = (beat + 1) % riff.length
+  }, 103)
+}
 export function startMusic() {
   if (!context) {
     const Engine = window.AudioContext || window.webkitAudioContext
@@ -48,7 +77,7 @@ export function startMusic() {
     ]
     let n = 0
     setInterval(() => {
-      if (context.state !== 'running' || audio.listening || audio.muted) return
+      if (context.state !== 'running' || audio.listening || audio.muted || wind) return
       const note = song[n]
       const gain = audio.talking ? 0.38 : 1
       if (n % 8 === 0) tone(note / 2, 5, 0.038 * gain)

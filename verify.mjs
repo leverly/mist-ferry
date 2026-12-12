@@ -49,6 +49,7 @@ const cdp = await page.context().newCDPSession(page)
 const touch = (touchPoints) =>
   cdp.send('Input.dispatchTouchEvent', { type: touchPoints.length ? 'touchStart' : 'touchEnd', touchPoints })
 const maps = []
+const ending = new Set()
 const answers = { rabbit: 1, two: 1, where: 1, duck: 2, route: 1, color: 1, lamp: 1, location: 1 }
 const sequences = { count: [1, 2, 0], sparks: [1, 2, 0], unlock: [2, 0, 1] }
 try {
@@ -65,7 +66,8 @@ try {
     ticks = 0
   for (let i = 0; i < 85; i++) {
     let state = await advance(1)
-    for (let k = 0; k < 110 && state.locked && !state.mapMode; k++) {
+    for (let k = 0; k < 180 && state.locked && !state.mapMode; k++) {
+      if (['home', 'whistle', 'express', 'runaway', 'preview'].includes(state.id)) ending.add(state.id)
       if (state.id === 'promise' && state.elapsed < 0.24) await snap('fiesta')
       state = await advance(1)
     }
@@ -105,6 +107,8 @@ try {
       ticks = 0
     } else if (++ticks > 4) throw Error('Stuck at ' + id)
     if (id === 'end') {
+      assert.deepEqual([...ending], ['home', 'whistle', 'express', 'runaway', 'preview'])
+      assert.match(await page.locator('#story').innerText(), /逆行的红车厢/)
       assert.equal(state.completed, 6)
       assert.equal(await page.locator('.stop.lit').count(), 6)
       assert.deepEqual(maps, [0, 1, 2, 3, 4, 5])
@@ -117,14 +121,39 @@ try {
       console.log('restarted')
       break
     }
+    if (id === 'glide') {
+      await tap('#pause', 0, 'Escape')
+      assert.equal((await advance(3)).ride.distance, state.ride.distance)
+      await tap('#resume')
+      await tap('#chapter', 0, 'q')
+      assert.equal((await advance(4)).ride.distance, state.ride.distance)
+      await tap('#continue')
+      for (let j = 0; j < 140 && state.ride; j++) {
+        // Skip the first ring on touch to exercise recovery without a restart.
+        const target = [tablet ? 0 : -3.6, 3.6, -3.6, 0, 0][state.ride.next]
+        const dx = target - state.ride.x
+        if (Math.abs(dx) < 0.8) state = await advance(1)
+        else if (tablet) {
+          await tapSteer(dx)
+          state = await advance(1)
+          await touch([])
+        } else {
+          const key = dx > 0 ? 'd' : 'a'
+          await page.keyboard.down(key)
+          state = await advance(1)
+          await page.keyboard.up(key)
+        }
+      }
+      assert.equal(state.id, 'home')
+      assert.equal(await page.locator('#rings .lit').count(), tablet ? 3 : 4)
+      continue
+    }
     if (id === 'drive') {
       for (let j = 0; j < 120 && state.id === 'drive'; j++) {
         const dx = [-3.1, 3.1, -2.95, 2.63, 0][state.leg] - state.x
-        const key = dx > 0 ? '#right' : '#left'
         const letter = dx > 0 ? 'd' : 'a'
         if (Math.abs(dx) > 0.7 && tablet) {
-          const box = await page.locator(key).boundingBox()
-          await touch([{ x: box.x + box.width / 2, y: box.y + box.height / 2 }])
+          await tapSteer(dx)
         } else if (Math.abs(dx) > 0.7) await page.keyboard.down(letter)
         state = await advance(2)
         if (Math.abs(dx) > 0.7 && tablet) await touch([])
@@ -147,4 +176,9 @@ try {
   console.log(errors)
   await page.close()
   await browser.close()
+}
+
+async function tapSteer(dx) {
+  const box = await page.locator(dx > 0 ? '#right' : '#left').boundingBox()
+  await touch([{ x: box.x + box.width / 2, y: box.y + box.height / 2 }])
 }

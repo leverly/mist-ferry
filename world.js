@@ -21,7 +21,7 @@ import {
 const wood = '#955039',
   lightWood = '#c07747',
   darkWood = '#552e30'
-function wheel(parent, x, y, z, r) {
+export function wheel(parent, x, y, z, r) {
   const w = group(parent, x, y, z)
   w.scale.setScalar(r)
   for (let i = 0; i < 8; i++) {
@@ -234,7 +234,7 @@ function atmosphere(scene) {
   }
 }
 
-function pine(parent, x, y, z, s) {
+export function pine(parent, x, y, z, s) {
   const tree = group(parent, x, y, z)
   tree.scale.setScalar(s)
   pole(tree, darkWood, 0, 0.6, 0, 0.126, 1.2, 0.071, 7)
@@ -251,7 +251,7 @@ function pine(parent, x, y, z, s) {
       9,
     )
 }
-function house(parent, x, y, z, s) {
+export function house(parent, x, y, z, s) {
   const cottage = group(parent, x, y, z)
   cottage.scale.setScalar(s)
   cottage.rotation.y = random() * 1.5 - 0.75

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { shots } from './lesson.js'
 import { audio, articulation } from './sound.js'
+import { MoonRide } from './ride.js'
+import { CloudExpress } from './express.js'
 
 const clamp = T.MathUtils.clamp,
   lerp = T.MathUtils.lerp
@@ -48,8 +50,14 @@ export class Voyage {
     this.w.scarf.visible = step.part === 2 && step.id !== 'shore'
     this.w.gift.visible = ['sparks', 'invite', 'radio', 'location', 'signal'].includes(step.id)
     this.w.fiesta.visible = step.shot === 'festival'
-    this.cut = ['pass', 'return', 'last', 'unlock', 'festival'].includes(step.id)
+    if (step.id === 'glide') {
+      this.ride ??= new MoonRide()
+      this.ride.reset()
+    }
+    if (step.id === 'home') this.w.hull.position.set(0, 0.48, 0)
+    this.cut = ['pass', 'return', 'last', 'unlock', 'festival', 'tide'].includes(step.id)
     this.duration = step.id === 'title' ? 0 : step.id === 'land' ? 3 : this.cut ? 2.25 : 1.35
+    if (step.id === 'home' || step.id === 'whistle') this.duration = 0
     this.travelStart = this.w.hull.position.clone()
   }
   steer(dt) {
@@ -209,6 +217,11 @@ export class Voyage {
   update(dt) {
     this.time += dt
     this.elapsed += dt
+    if (this.step.id === 'glide') return this.ride.update(dt, this.steering, this.elapsed, this.w)
+    if (this.step.teaser && !this.step.shot) {
+      this.express ??= new CloudExpress()
+      return this.express.draw(this.step.id, this.elapsed, this.w)
+    }
     const event = this.updateBoat(dt)
     this.positionCamera()
     this.w.draw(this.time)
