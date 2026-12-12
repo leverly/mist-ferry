@@ -246,52 +246,118 @@ const furStyles = {
   pip: { coat: '#ac7967', chest: '#fff0dd', width: 0.92 },
 }
 
-// Project the peach markings onto the front hemisphere. The eyes, brows
-// and smile have their own geometry so their poses can change independently.
-function kikiHead(head) {
+// The same surface anchors the moving brows and the sculpted face.
+function monkeyWidth(y) {
+  return 0.95 + 0.086 * Math.exp(-((y + 0.195) ** 2) / 0.058)
+}
+
+function kikiFace(x, y) {
+  const ax = Math.abs(x)
+  const brow = Math.exp(-(((ax - 0.27) / 0.28) ** 2 + ((y - 0.29) / 0.16) ** 2))
+  const socket = Math.exp(-(((ax - 0.279) / 0.183) ** 2 + ((y - 0.064) / 0.17) ** 2))
+  const cheek = Math.exp(-(((ax - 0.424) / 0.21) ** 2 + ((y + 0.173) / 0.155) ** 2))
+  const muzzle = Math.exp(-((x / 0.44) ** 2 + ((y + 0.31) / 0.282) ** 2))
+  const chin = Math.exp(-((x / 0.47) ** 2 + ((y + 0.535) / 0.173) ** 2))
+  const bridge = Math.exp(-((x / 0.126) ** 2 + ((y + 0.068) / 0.21) ** 2))
+  const depth = 0.826 + brow * 0.071 - socket * 0.055 + cheek * 0.134 + muzzle * 0.228 + bridge * 0.048 + chin * 0.136
+  return { depth, socket, cheek, muzzle }
+}
+
+function faceDepth(x, y) {
+  const latitude = y / (y > 0 ? 0.948 : 0.862)
+  return kikiFace(x, y).depth * Math.sqrt(1 - (x / monkeyWidth(y)) ** 2 - latitude ** 2)
+}
+
+function peachMarkings() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
   const paint = canvas.getContext('2d')
   paint.fillStyle = monkeyFur
   paint.fillRect(0, 0, 512, 512)
-  paint.fillStyle = '#ffe7da'
+  paint.fillStyle = '#ffdec7'
   paint.beginPath()
-  paint.moveTo(256, 172)
-  paint.bezierCurveTo(318, 65, 510, 177, 400, 312)
-  paint.bezierCurveTo(418, 384, 334, 427, 256, 427)
-  paint.bezierCurveTo(178, 427, 94, 384, 112, 312)
-  paint.bezierCurveTo(2, 177, 194, 65, 256, 172)
+  paint.moveTo(256, 166)
+  paint.bezierCurveTo(310, 96, 443, 151, 401, 272)
+  paint.bezierCurveTo(434, 360, 343, 411, 256, 411)
+  paint.bezierCurveTo(169, 411, 78, 360, 111, 272)
+  paint.bezierCurveTo(69, 151, 202, 96, 256, 166)
   paint.fill()
-  for (const x of [144, 368]) {
-    const blush = paint.createRadialGradient(x, 333, 0, x, 333, 34)
-    blush.addColorStop(0, '#ffb9b9')
-    blush.addColorStop(1, '#ffa4a400')
-    paint.fillStyle = blush
-    paint.fillRect(x - 34, 299, 68, 68)
-  }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
-  const geo = new T.SphereGeometry(1, 96, 80, -Math.PI / 2)
-  const { position, uv } = geo.attributes
+  return map
+}
+
+// Wrap both ends of the animated smile around the muzzle.
+function kikiSmile(head) {
+  const lips = new T.PlaneGeometry(1, 1, 32, 10)
+  const { position, uv } = lips.attributes
+  const colors = []
+  const inside = new T.Color('#82293a')
+  const tongue = new T.Color('#ff7369')
+  const opened = position.clone()
   for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i)
-    const y = position.getY(i)
-    const z = position.getZ(i)
-    // Sweep the crown into a single lock, continuous with the skull.
-    const sweep = T.MathUtils.smoothstep(y, 0.66, 1) ** 2
-    const px = x * 1.03 + 0.54 * sweep
-    const py = y * 0.96 + sweep * (0.046 + x * 0.14)
-    position.setXYZ(i, px, py, z * 0.83)
-    const u = z < 0 ? Math.round(uv.getX(i)) : 0.5 + px / 2.25
-    uv.setXY(i, u, 0.5 + py / 2.25)
+    const u = uv.getX(i)
+    const v = uv.getY(i)
+    const x = u * 0.36 - 0.159
+    const arc = 4 * u * (1 - u)
+    const top = -0.279 + 0.048 * u - 0.047 * arc
+    const y = top - 0.065 * arc * (1 - v)
+    const openY = top - 0.133 * arc * (1 - v)
+    position.setXYZ(i, x, y, faceDepth(x, y) + 0.008)
+    opened.setXYZ(i, x, openY, faceDepth(x, openY) + 0.008)
+    const pink = T.MathUtils.smoothstep(0.29 - 3.5 * (u - 0.56) ** 2 - v, -0.04, 0.04)
+    inside.clone().lerp(tongue, pink).toArray(colors, i * 3)
   }
+  lips.morphAttributes.position = [opened]
+  lips.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  lips.computeVertexNormals()
+  return mesh(head, lips, coatMaterial, 0, 0, 0)
+}
+
+function kikiHead(head) {
+  const geo = new T.SphereGeometry(1, 144, 104)
+  const { position, uv } = geo.attributes
+  const colors = []
+  const blush = new T.Color('#ff8774')
+  const chin = new T.Color(1, 1.12, 1.07)
+  for (let i = 0; i < position.count; i++) {
+    const py = position.getY(i)
+    const y = py * (py > 0 ? 0.948 : 0.862)
+    const x = position.getX(i) * monkeyWidth(y)
+    const z = position.getZ(i)
+    const color = new T.Color()
+    let depth = 0.826
+    if (z > 0) {
+      const face = kikiFace(x, y)
+      depth = face.depth
+      color.lerp(chin, face.muzzle)
+      color.lerp(blush, 0.5 * face.cheek)
+      color.multiplyScalar(1 - 0.24 * face.socket)
+    }
+    uv.setXY(i, z < 0 ? Math.round(uv.getX(i)) : 0.5 + x / 2.04, 0.5 + y / 2)
+    position.setXYZ(i, x, y, z * depth)
+    color.multiplyScalar(1 - 0.25 * T.MathUtils.smoothstep(-py, 0.49, 1))
+    color.toArray(colors, i * 3)
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.computeVertexNormals()
-  mesh(head, geo, storyMaterial({ map }), 0, 0, 0)
-  const smile = group(head, 0, -0.377, 0.762)
-  const coral = storyMaterial({ color: '#e25154' })
-  cord(smile, coral, [[-0.102, 0, 0.004], [0, -0.018, -0.002], [0.075, 0.001, 0.006], [0.106, 0.034, 0.02]], 0.015)
-  oval(smile, coral, -0.102, 0, 0.004, 0.015)
-  oval(smile, coral, 0.106, 0.034, 0.02, 0.015)
+  mesh(head, geo, storyMaterial({ map: peachMarkings(), vertexColors: true }), 0, 0, 0)
+  // Short locks curve to the side without pulling the crown into a point.
+  for (const [x, length] of [[-0.22, 0.43], [0.09, 0.34]]) {
+    const lock = new T.SphereGeometry(1, 24, 24)
+    const p = lock.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const t = (p.getY(i) + 1) / 2
+      const r = 0.255 * (1.25 - 0.81 * t)
+      p.setXYZ(i, p.getX(i) * r + t * t * 0.31, length * t, p.getZ(i) * r - t * t * 0.19)
+    }
+    lock.computeVertexNormals()
+    mesh(head, lock, storyMaterial({ color: '#585a78' }), x, 0.696, 0.39)
+  }
+  const nose = faceDepth(0, -0.137)
+  oval(head, '#573f4d', 0, -0.137, nose, 0.097, 0.067, 0.066)
+  oval(head, '!#ffe4cd', -0.027, -0.11, nose + 0.057, 0.021, 0.009, 0.005)
+  return kikiSmile(head)
 }
 
 // A continuous head surface with a broad cheek plane and a tapered chin.
@@ -361,9 +427,10 @@ function makeEar(head, kind, s, fur) {
     inner.rotation.x = -0.236
     inner.scale.z = 0.45
   } else if (kind === 'monkey') {
-    e.position.set(s * 0.974, -0.14, 0.045)
-    oval(e, fur, 0, 0, 0, 0.253, 0.33, 0.174)
-    oval(e, '#22253d', 0, 0, 0.098, 0.158, 0.231, 0.093)
+    e.position.set(s * 0.968, -0.076, 0.042)
+    oval(e, fur, 0, 0, 0, 0.287, 0.303, 0.174)
+    oval(e, '#383957', 0, 0, 0.108, 0.184, 0.196, 0.087)
+    oval(e, '#f69a88', 0, 0, 0.166, 0.135, 0.149, 0.038)
   } else if (kind === 'otter') {
     oval(e, fur, 0, 0.045, 0, 0.267, 0.259, 0.175)
     oval(e, '#58261f', 0, 0.06, 0.118, 0.177, 0.169, 0.073)
@@ -380,31 +447,40 @@ function makeEar(head, kind, s, fur) {
   }
   return e
 }
+// Follow the curved forehead as Kiki lifts one brow.
+function raiseBrow(brow, height) {
+  const x = brow.position.x
+  brow.position.setY(height).setZ(faceDepth(x, height) + 0.004)
+  brow.rotation.x = Math.atan2(faceDepth(x, height + 0.02) - faceDepth(x, height - 0.02), 0.04)
+}
+
 function expression(h, kind) {
   const kiki = kind === 'monkey'
   const eyes = [], lids = [], brows = [], irises = []
   for (const s of [-1, 1]) {
-    const eye = kiki ? group(h, s * 0.295, -0.132, 0.769) : group(h, s * 0.39, 0.066, 0.669)
+    const eye = kiki ? group(h, s * 0.279, 0.064, 0.796) : group(h, s * 0.39, 0.066, 0.669)
     eyes.push(eye)
     eye.rotation.y = s * 0.28
-    const lid = group(h, eye.position.x, eye.position.y, eye.position.z + 0.064)
+    const lid = group(h, eye.position.x, eye.position.y, eye.position.z + (kiki ? 0.014 : 0.064))
     lid.rotation.y = eye.rotation.y
     cord(lid, ink, [[-0.139, 0.017, -0.024], [0, -0.023, 0], [0.139, 0.017, -0.024]], 0.014)
     lid.visible = false
     lids.push(lid)
     const socket = group(eye)
-    if (kiki) socket.scale.setScalar(0.84)
+    if (kiki) socket.scale.set(0.84, 0.797, 0.98)
     oval(socket, ink, 0, 0.017, -0.008, 0.19, 0.232, 0.089)
     oval(socket, '!#fffaf8', 0, 0, 0.008, 0.187, 0.226, 0.088)
-    const iris = group(socket, -s * 0.017, -0.019, 0.088)
+    const iris = group(socket, -s * 0.017, -0.019, kiki ? 0.071 : 0.088)
+    if (kiki) iris.scale.set(0.897, 0.92, 0.92)
     irises.push(iris)
     oval(iris, ink, 0, 0, 0, 0.136, 0.174, 0.044)
     oval(iris, '!#ffffff', -0.049, 0.058, 0.042, 0.031, 0.037, 0.01)
-    const brow = kiki ? group(h, s * 0.32, 0.24, 0.79) : group(h, s * 0.399, 0.37, 0.685)
+    const brow = kiki ? group(h, s * 0.28, 0, 0) : group(h, s * 0.399, 0.37, 0.685)
+    if (kiki) raiseBrow(brow, s > 0 ? 0.36 : 0.291)
     brows.push(brow)
-    brow.rotation.y = s * 0.344
+    brow.rotation.y = s * (kiki ? 0.24 : 0.344)
     const arc = group(brow)
-    if (kiki) arc.scale.setScalar(0.78)
+    if (kiki) arc.scale.set(0.925, 1.04, 0.65)
     cord(arc, ink, [[-0.104, 0, 0], [-0.055, 0.027, 0.007], [0.02, 0.03, 0.01], [0.104, -0.005, 0]], 0.019)
     oval(arc, ink, -0.104, 0, 0, 0.019)
     oval(arc, ink, 0.104, -0.005, 0, 0.019)
@@ -415,7 +491,7 @@ function expression(h, kind) {
 function face(h, kind) {
   const features = expression(h, kind)
   if (kind === 'monkey') {
-    kikiHead(h)
+    features.grin = kikiHead(h)
     return features
   }
   const style = furStyles[kind]
@@ -521,6 +597,63 @@ function face(h, kind) {
   return { ...features, mouth }
 }
 
+function compassBadge(parent, x, y, z, radius) {
+  const badge = group(parent, x, y, z)
+  badge.scale.setScalar(radius)
+  ring(badge, brass, 0, 0, 0, 1, 0.16)
+  oval(badge, navy, 0, 0, 0, 0.98, 0.98, 0.17)
+  for (const s of [-1, 1]) {
+    const needle = group(badge, 0, 0, 0.2)
+    needle.rotation.z = -0.56 + (s < 0 ? Math.PI : 0)
+    pole(needle, s > 0 ? '!#ffe786' : '!#fff9ea', 0, 0.41, 0, 0.27, 0.82, 0.01, 6)
+  }
+}
+
+function explorerOutfit(body) {
+  const kit = group(body)
+  const teal = '#107d88'
+  const snow = '#fff6e0'
+  oval(kit, navy, 0, 0.444, 0, 0.606, 0.245, 0.486)
+  for (const side of [-1, 1]) {
+    cord(kit, navy, [
+      [side * 0.43, 0.67, 0.419],
+      [side * 0.44, 1.07, 0.42],
+      [side * 0.51, 1.31, 0],
+      [side * 0.39, 0.93, -0.51],
+    ], 0.065)
+    box(kit, brass, side * 0.438, 0.864, 0.444, 0.14, 0.098, 0.047, 0.022)
+    oval(kit, brass, side * 0.189, 0.66, 0.484, 0.047)
+    oval(kit, brass, side * 0.189, 0.84, 0.532, 0.047)
+  }
+  oval(kit, snow, 0, 1.27, 0, 0.633, 0.137, 0.601)
+  oval(kit, teal, 0, 1.35, 0, 0.65, 0.165, 0.606)
+  for (const side of [-1, 1]) {
+    box(kit, teal, side * 0.083, 1.064, 0.542, 0.162, 0.345, 0.078, 0.037).rotation.z = side * 0.48
+  }
+  oval(kit, navy, 0, 1.224, 0.575, 0.119, 0.119, 0.055)
+  compassBadge(kit, 0, 1.224, 0.626, 0.125)
+  const pack = group(kit, 0, 0.875, -0.56)
+  pack.rotation.y = Math.PI
+  box(pack, navy, 0, 0, 0, 0.999, 0.85, 0.48, 0.185)
+  box(pack, teal, 0, 0.09, 0.128, 0.979, 0.58, 0.342, 0.135)
+  box(pack, '#45b8ae', 0, 0.205, 0.252, 0.923, 0.222, 0.122, 0.059)
+  for (const side of [-1, 1]) box(pack, brass, side * 0.325, -0.16, 0.26, 0.097, 0.182, 0.07, 0.024)
+  compassBadge(pack, 0, 0, 0.318, 0.191)
+  batch(kit)
+  const tail = group(body, -0.14, 0.382, -0.38)
+  cord(tail, monkeyFur, [
+    [0, 0, 0],
+    [-0.21, -0.102, -0.244],
+    [-0.56, -0.06, -0.302],
+    [-0.721, 0.185, -0.259],
+    [-0.602, 0.334, -0.222],
+    [-0.49, 0.264, -0.248],
+  ], 0.078)
+  oval(tail, monkeyFur, -0.49, 0.264, -0.248, 0.079)
+  batch(tail)
+  return tail
+}
+
 export function animal(parent, role, x, y, z, size = 1) {
   const kind = cast[role].model
   const kiki = kind === 'monkey'
@@ -531,21 +664,33 @@ export function animal(parent, role, x, y, z, size = 1) {
   const root = group(parent, x, y, z)
   root.scale.setScalar(size)
   const body = group(root)
-  const head = group(body, 0, 2.03, 0)
+  const headHeight = kiki ? 1.942 : 2.03
+  const head = group(body, 0, headHeight, 0)
+  if (kiki) head.scale.set(0.625, 0.623, 0.657)
+  if (kind === 'otter') head.scale.set(0.74, 0.77, 0.76)
+  const boots = []
   const ears = [],
     arms = []
   shadow(root, 0, 0.018, 0, 3.3, 1.85)
-  const jacket = kiki ? storyMaterial({ color: coat }) : knit(coat)
-  oval(body, jacket, 0, 0.78, 0, 0.694, 0.811, 0.558)
+  const jacket = knit(coat)
+  oval(body, jacket, 0, kiki ? 0.93 : 0.78, 0, 0.694, kiki ? 0.621 : 0.811, 0.558)
   if (!kiki) oval(body, cream, 0, 0.75, 0.337, 0.478, 0.618, 0.26)
   for (const s of [-1, 1]) {
-    oval(body, fur, s * 0.36, 0.147, 0.143, 0.287, 0.169, 0.333)
+    if (kiki) {
+      const boot = group(body, s * 0.324, 0, 0)
+      boots.push(boot)
+      pole(boot, navy, 0, 0.321, 0, 0.214, 0.352)
+      pole(boot, brass, 0, 0.27, 0, 0.221, 0.055)
+      oval(boot, navy, 0, 0.158, 0.078, 0.273, 0.157, 0.365)
+      oval(boot, cream, 0, 0.077, 0.081, 0.275, 0.075, 0.372)
+      batch(boot)
+    } else oval(body, fur, s * 0.36, 0.147, 0.143, 0.287, 0.169, 0.333)
     const arm = group(body, s * 0.57, 1.06, 0)
     arms.push(arm)
     if (kiki) {
-      oval(arm, jacket, 0, -0.137, 0, 0.205, 0.303, 0.221)
-      oval(arm, fur, 0, -0.454, 0, 0.16, 0.263, 0.164)
-      if (s > 0) arm.scale.y = 1.27
+      oval(arm, jacket, 0, -0.21, 0, 0.215, 0.363, 0.224)
+      pole(arm, navy, 0, -0.468, 0, 0.184, 0.145, 0.198)
+      for (const y of [-0.508, -0.427]) pole(arm, brass, 0, y, 0, 0.199, 0.025)
     } else {
       oval(arm, jacket, 0, -0.237, 0, 0.201, 0.393, 0.221)
       pole(arm, brass, 0, -0.474, 0, 0.192, 0.057)
@@ -579,6 +724,8 @@ export function animal(parent, role, x, y, z, size = 1) {
   } else {
     for (const s of [-1, 1]) ears.push(makeEar(head, kind, s, fur))
     if (kind === 'otter') {
+      // Keep Finn's chin connected to his scarf when he lifts his head to listen.
+      oval(body, fur, 0, 1.49, 0, 0.31, 0.21, 0.29)
       cap(head)
       const patch = box(arms[1], '#ba7544', 0.153, -0.212, 0.094, 0.083, 0.223, 0.168, 0.039)
       patch.rotation.y = -0.5
@@ -594,16 +741,7 @@ export function animal(parent, role, x, y, z, size = 1) {
       tuft(tail, fur, 0, 0, 0, 1.52, 0.78, -0.08, 0.433)
       tuft(tail, cream, 0.964, 0.487, -0.069, 0.38, 0.87, 0, 0.286)
     }
-    if (kiki) {
-      oval(body, fur, 0, 1.178, 0.404, 0.17, 0.194, 0.125)
-      cord(body, '!#fffaf8', [
-        [-0.197, 1.225, 0.439],
-        [-0.142, 1.121, 0.508],
-        [0, 1.071, 0.548],
-        [0.142, 1.121, 0.508],
-        [0.197, 1.225, 0.439],
-      ], 0.028)
-    }
+    if (kiki) tail = explorerOutfit(body)
     if (kind === 'dot') {
       const journal = group(arms[0], 0.05, -0.49, 0.21)
       box(journal, '#225967', 0, 0, 0, 0.44, 0.54, 0.12, 0.04)
@@ -633,19 +771,19 @@ export function animal(parent, role, x, y, z, size = 1) {
       oval(body, brass, s * 0.36, 0.428, 0.44, 0.04)
     }
   }
-  const { eyes, lids, mouth, irises, brows } = kind === 'duck' ? expression(head, kind) : face(head, kind)
+  const { eyes, lids, mouth, grin, irises, brows } = kind === 'duck' ? expression(head, kind) : face(head, kind)
   const phase = random() * 6
   return {
     root,
     arms,
+    boots,
     neckwear,
     head,
     animate(t, intensity, listening, wave, worried = false) {
       const talking = intensity > 0.07
       const b = Math.sin(t * 2.5 + phase)
-      head.position.y = 2.03 + b * 0.021 + (listening ? 0.06 : 0)
+      head.position.y = headHeight + b * 0.021 + (listening ? 0.06 : 0)
       head.rotation.z = 0.04 * Math.sin(t * 1.6 + phase) + (listening ? 0.16 : 0)
-      if (kiki) head.rotation.z += 0.072
       head.rotation.x = (worried ? 0.088 : -0.045) + 0.031 * b + intensity * 0.084
       head.rotation.y = 0.057 * Math.sin(t * 0.96 + phase) + (listening ? -0.127 : 0)
       body.scale.y = 1 + 0.012 * b
@@ -654,6 +792,15 @@ export function animal(parent, role, x, y, z, size = 1) {
       )
       const blink = T.MathUtils.smoothstep(Math.abs(Math.sin(phase + t * 0.88)), 0.006, 0.095)
       const glance = Math.tanh(5 * Math.sin(t * 1.72 + phase))
+      // Kiki spots something, then turns to investigate a beat later.
+      const curious = kiki ? Math.tanh(4 * Math.sin(t * 1.62 + 0.86)) : 0
+      if (kiki) {
+        const turn = Math.tanh(3 * Math.sin((t - 0.17) * 1.62 + 0.86))
+        head.rotation.y += turn * 0.128
+        head.rotation.z += 0.087 + 0.048 * turn
+        head.rotation.x += 0.064 + 0.049 * Math.sin(t * 3.24)
+        grin.morphTargetInfluences[0] = Math.min(1, 0.28 + 0.19 * curious + 0.6 * intensity)
+      }
       const attention = listening ? 1.07 : worried ? 0.94 : 1
       eyes.forEach((e, i) => {
         e.visible = blink > 0.2
@@ -662,7 +809,14 @@ export function animal(parent, role, x, y, z, size = 1) {
       })
       for (const [i, brow] of brows.entries()) {
         const s = i === 0 ? -1 : 1
-        brow.position.y = (kiki ? 0.24 : 0.368) + 0.027 * b + 0.069 * intensity + (listening && i === 0 ? 0.082 : 0)
+        if (kiki) {
+          raiseBrow(brow, i ? 0.36 + 0.033 * curious : 0.291 + 0.013 * b)
+          brow.rotation.z = i ? -0.09 : -0.31 + 0.06 * curious
+          irises[i].position.x = -s * 0.014 + 0.033 * curious
+          irises[i].position.y = 0.009 + 0.012 * b
+          continue
+        }
+        brow.position.y = 0.368 + 0.027 * b + 0.069 * intensity + (listening && i === 0 ? 0.082 : 0)
         brow.rotation.z = -s * (worried ? 0.43 : 0.128 + 0.09 * b)
         irises[i].position.x =
           -s * 0.017 + (listening ? 0.016 : 0.013 * glance - 0.018 * Math.sin(t * 0.96 + phase))

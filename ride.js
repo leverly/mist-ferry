@@ -3,6 +3,7 @@ import * as T from 'three'
 import { group, oval, box, ring, pole, glow, batch, random, brass } from './art.js'
 import { wheel, pine, house } from './world.js'
 import { gripWheel } from './lookout.js'
+import { chase, helmStation } from './follow.js'
 
 const gates = [
   { distance: 66, x: -3.6 },
@@ -181,6 +182,8 @@ export class MoonRide {
     this.streaks = spray(this.camera)
     this.helm = wheel(this.camera, 0, -0.76, -1.18, 0.48)
     gripWheel(this.helm)
+    this.pilot = helmStation(this.scene, 'launch')
+    this.pilot.station.scale.setScalar(0.74)
   }
   reset() {
     this.distance = 0
@@ -198,7 +201,7 @@ export class MoonRide {
   get remaining() {
     return Math.ceil(finish - this.distance)
   }
-  update(dt, steering, forward, elapsed, world) {
+  update(dt, steering, forward, elapsed, world, follow) {
     const { camera, scene } = this
     // Waiting at the helm must not build up speed or spend a ring boost.
     if (forward) {
@@ -244,6 +247,15 @@ export class MoonRide {
     camera.lookAt(center(d + 14) + this.x, 1.9 + height * 0.48, -d - 14)
     camera.rotateZ((forward ? -this.bank * 0.105 : 0) + slope(d + 35) * 0.15)
     this.helm.rotation.z = -this.bank * 0.85
+    this.helm.visible = !follow
+    this.pilot.station.visible = follow
+    if (follow) {
+      const { station, steer } = this.pilot
+      station.position.set(camera.position.x, 0.29 + height + bob, -d)
+      station.quaternion.copy(camera.quaternion)
+      steer(world.player, elapsed, this.bank)
+      chase(camera, station, this.bank)
+    }
     this.streaks.visible = forward
     this.streaks.material.uniforms.distance.value = d
     this.streaks.material.uniforms.boost.value = this.boost

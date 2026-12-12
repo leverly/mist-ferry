@@ -119,6 +119,17 @@ try {
     if (id !== last) {
       console.log(id, state.calls, state.triangles)
       await snap(id)
+      if (['hello', 'drive', 'glide'].includes(id)) {
+        assert(await page.locator('#game.following').count())
+        await tap('#view', 0, 'v')
+        await advance(1)
+        assert.equal(await page.locator('#game.following').count(), 0)
+        await snap(id + '-first')
+        await tap('#view', 0, 'v')
+        await advance(1)
+        assert(await page.locator('#game.following').count())
+      }
+      if (id === 'count') assert(await page.locator('#view').isHidden())
       if (id === 'location') assert(tablet, 'Full report should skip the location prompt')
       if (id === 'tails') {
         assert.equal(await page.locator('#speaker').innerText(), '皮普 · Pip')

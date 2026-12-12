@@ -24,6 +24,8 @@ function portraits(renderer, actors) {
     studio.add(model)
     const bunny = id === 'dot' || id === 'pip'
     cam.position.set(0, bunny ? 2.31 : 2.16, bunny ? 4.42 : 3.98)
+    if (id === 'player') cam.position.set(0, 1.94, 2.91)
+    if (id === 'finn') cam.position.set(0, 2.15, 3.15)
     if (id === 'luna') {
       cam.position.set(0, 0, 3.55)
       model.rotation.y = 0.72

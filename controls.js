@@ -5,6 +5,37 @@ import { audio, listen, stopVoice } from './sound.js'
 const $ = (id) => document.getElementById(id)
 const clamp = MathUtils.clamp
 
+// Close-ups use their authored camera, then restore the player's choice.
+export function viewControl(setFollow) {
+  const button = document.createElement('button')
+  button.id = 'view'
+  button.hidden = true
+  button.setAttribute('aria-keyshortcuts', 'V')
+  $('sound').before(button)
+  let follow = true
+  function refresh() {
+    const enabled = follow && !button.hidden
+    button.innerHTML = icon('camera') + '<span>' + (follow ? '第三人称' : '第一人称') + '</span>'
+    button.title = (follow ? '切换到第一人称' : '切换到第三人称') + ' (V)'
+    button.setAttribute('aria-label', button.title)
+    $('game').classList.toggle('following', enabled)
+    setFollow(enabled)
+  }
+  button.onclick = () => {
+    follow = !follow
+    refresh()
+    button.blur()
+  }
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyV' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
+    if (!button.hidden && !$('game').hidden && $('overlay').hidden) button.click()
+  })
+  return (available) => {
+    button.hidden = !available
+    refresh()
+  }
+}
+
 export function createPin(label, glyph = 'find') {
   const node = document.createElement('div')
   node.className = 'pin'

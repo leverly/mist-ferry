@@ -1,6 +1,6 @@
 import { createAtlas } from './atlas.js'
 import { speakerName } from './cast.js'
-import { createPin, helmControls, resetMic, respond, showPhrases } from './controls.js'
+import { createPin, helmControls, resetMic, respond, showPhrases, viewControl } from './controls.js'
 import { seaAtlas, chapters, scenes, calls, examples, feedback } from './sea-lesson.js'
 import { createSea } from './sea-world.js'
 import { Dive, finish } from './sea-course.js'
@@ -56,6 +56,7 @@ let atlas,
 const started = () => state.id !== 'cover'
 const active = () => started() && !overlay && !paused
 const driving = () => state.id === 'drive'
+const showView = viewControl((follow) => (state.follow = follow))
 const drawReady = createSea($('sea'))
 let pick
 let pins = []
@@ -208,6 +209,7 @@ function enter(i) {
   }
   $('task').textContent = step.task ?? ''
   $('rings').hidden = $('steer').hidden = !driving()
+  showView(['reef', 'mouth', 'school', 'hull', 'open', 'afraid', 'drive', 'freedom'].includes(step.art))
   say(step.role, step.line, step.zh)
   if (step.options) {
     buttons = respond({

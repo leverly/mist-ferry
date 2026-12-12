@@ -4,6 +4,9 @@ import { audio, articulation } from './sound.js'
 import { MoonRide } from './ride.js'
 import { createPreview } from './preview.js'
 import { Lookout, gripWheel } from './lookout.js'
+import { chase, gesture, helmStation, placePlayer } from './follow.js'
+import { lantern } from './art.js'
+import { castScale } from './cast.js'
 
 const clamp = T.MathUtils.clamp,
   lerp = T.MathUtils.lerp
@@ -18,6 +21,11 @@ export class Voyage {
     this.w = world
     this.lookout = new Lookout(world.camera)
     gripWheel(world.tiller)
+    this.pilot = helmStation(world.hull, 'ferry')
+    this.pilot.station.position.set(0.43, 0, -0.81)
+    this.pilot.station.scale.setScalar(castScale.player)
+    this.handLight = lantern(world.player.arms[0], -0.13, -0.76, 0.38, 0.76)
+    this.handLight.visible = false
     this.from = new T.Vector3()
     this.focus = new T.Vector3()
     this.aim = new T.Vector3()
@@ -25,6 +33,7 @@ export class Voyage {
     this.reset()
   }
   reset() {
+    this.follow = false
     this.time = 0
     this.lookout.started = -1
     this.raft = 0
@@ -67,6 +76,48 @@ export class Voyage {
     if (step.id === 'home' || step.id === 'ripples') this.duration = 0
     this.travelStart = this.w.hull.position.clone()
   }
+  canFollow() {
+    return ['captain', 'welcome', 'sail', 'dock', 'trail', 'arrival'].includes(this.step.shot)
+  }
+  followPlayer() {
+    const { w, step, time, elapsed } = this
+    const { camera, player, hull } = w
+    const { station, steer } = this.pilot
+    camera.fov = camera.aspect < 1 ? 74 : 56
+    camera.updateProjectionMatrix()
+    if (step.shot === 'sail') {
+      station.visible = true
+      const turn = -w.tiller.rotation.z / 0.72
+      steer(player, time, turn)
+      chase(camera, station, turn, 2.4)
+      return
+    }
+    const island = ashore.has(step.shot)
+    const walking = step.shot === 'trail'
+    const progress = walking ? ease(elapsed / 2.2) : 0
+    const x = island ? -0.42 : step.shot === 'arrival' ? -1.95 : -1.33
+    const z = island ? -71.38 - 3.87 * progress : 3.91
+    const y = island ? 0.695 : 0
+    const yaw = island ? 2.88 : step.id === 'desk' ? 3.15 : 2.43
+    placePlayer(player, island ? w.scene : hull, castScale.player, yaw + this.pan * 0.42, time)
+    player.root.position.set(x, y, z)
+    player.head.rotation.y += this.pan * 0.6
+    player.head.rotation.x += this.tilt
+    const reach = Math.sin(Math.PI * clamp((time - this.lookout.started) / 0.6, 0, 1))
+    gesture(player, time, reach, step.id === 'hello' && elapsed < 2.6, Math.sin(progress * Math.PI))
+    if (walking) {
+      player.arms[0].rotation.set(-1.19, 0, -0.46)
+      this.handLight.quaternion.copy(player.arms[0].quaternion).invert()
+      this.handLight.visible = true
+    }
+    // Orbit around Kiki, keeping room for the dialogue on the right.
+    const side = Math.min(2.54, camera.aspect * 1.49)
+    camera.position.set(side, 2.49, 4.45).applyAxisAngle(new T.Vector3(0, 1, 0), this.pan)
+    camera.position.add(player.root.position)
+    if (!island) camera.position.add(hull.position)
+    camera.rotation.set(-0.23 + this.tilt * 0.26, this.pan, 0, 'YXZ')
+    camera.updateMatrixWorld()
+  }
   steer(dt) {
     const { hull, tiller } = this.w
     const targetX = lanes[this.leg]
@@ -89,10 +140,9 @@ export class Voyage {
       // Fit Kiki between the button and Finn's face on narrower covers.
       const narrow = clamp((1.6 - w.camera.aspect) / 0.6, 0, 1)
       const portrait = w.camera.aspect < 1
-      w.player.root.position.x = portrait ? 0.55 : lerp(-0.255, -0.005, narrow)
-      w.player.root.position.z = portrait ? 3.33 : lerp(3.33, 2.82, narrow)
-      w.player.root.rotation.y = -0.185
-      w.player.animate(this.time, 0, false, true)
+      placePlayer(w.player, hull, castScale.player, -0.185, this.time)
+      w.player.root.position.set(portrait ? 0.55 : lerp(-0.56, -0.37, narrow), 0, 2.24)
+      gesture(w.player, this.time, 0, true)
     }
     hull.position.y = 0.48 + Math.sin(this.time * 1.58) * 0.037
     if (step.id === 'pass') hull.position.z = lerp(-14, -30, ease((elapsed - 1) / 7))
@@ -136,8 +186,8 @@ export class Voyage {
         lerp(0, hull.position.z - 0.97 - raft.position.z, u),
       )
       rabbit.root.position.add(raft.position)
-      rabbit.root.scale.setScalar((i ? 0.492 : 0.526) * (i ? Math.max(0.01, this.lid) : 1))
       const actor = i ? 'pip' : 'dot'
+      rabbit.root.scale.setScalar(castScale[actor] * (i ? Math.max(0.01, this.lid) : 1))
       rabbit.animate(this.time + i, articulation(actor), false, step.hop || audio.actor === actor || (i && step.id === 'two'))
     })
     ducks.forEach((duck, i) => {
@@ -210,7 +260,9 @@ export class Voyage {
       this.eye.set(1.13, 2.71, 7.26)
       this.aim.set(1.13, 1.48, 1.53)
     } else if (cover) {
-      this.aim.set(-0.89, 2.15, 0)
+      const narrow = clamp((1.6 - camera.aspect) / 0.6, 0, 1)
+      this.eye.set(0, 2.23, 6.77 + 1.31 * narrow)
+      this.aim.set(-1.51 + 0.46 * narrow, 1.56, 0)
     }
     if (!ashore.has(step.shot)) {
       for (const point of [this.eye, this.aim]) {
@@ -236,14 +288,24 @@ export class Voyage {
   update(dt) {
     this.time += dt
     this.elapsed += dt
-    if (this.step.id === 'glide') return this.ride.update(dt, this.steering, this.forward, this.elapsed, this.w)
+    if (this.step.id === 'glide')
+      return this.ride.update(dt, this.steering, this.forward, this.elapsed, this.w, this.follow)
     if (this.step.teaser && !this.step.shot) {
       this.preview ??= createPreview()
       return this.preview(this)
     }
     const event = this.updateBoat(dt)
+    this.pilot.station.visible = false
+    this.handLight.visible = false
+    const atBow = this.follow && this.step.shot === 'sail'
+    this.w.captain.root.visible = this.w.helm.visible = !atBow
+    this.w.tiller.visible = !!this.step.drive && !this.follow
     this.positionCamera()
     this.lookout.update(this.step, this.time)
+    if (this.follow) {
+      this.lookout.rig.visible = false
+      this.followPlayer()
+    }
     this.w.draw(this.time, this.step)
     return event
   }

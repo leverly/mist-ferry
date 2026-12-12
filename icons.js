@@ -1,4 +1,5 @@
 const glyphs = {
+  camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
   moon: '<path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11" fill="currentColor"/>',
   star: '<path d="m12 2 3 6.6 7 .8-5.3 5 1.5 7L12 18l-6.2 3.4 1.5-7-5.3-5 7-.8Z" fill="currentColor"/>',
   sun: '<circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',

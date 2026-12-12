@@ -151,6 +151,18 @@ try {
       else await page.keyboard.press('Escape')
     }
     await snap(state.id)
+    if (['dive', 'drive'].includes(state.id)) {
+      const switchView = () => touch ? click('#view') : page.keyboard.press('v')
+      assert(await page.locator('#game.following').count())
+      await switchView()
+      await advance(1)
+      assert.equal(await page.locator('#game.following').count(), 0)
+      await snap(state.id + '-first')
+      await switchView()
+      await advance(1)
+      assert(await page.locator('#game.following').count())
+    }
+    if (state.id === 'find') assert(await page.locator('#view').isHidden())
     if (state.id in answers) {
       const choice = answers[state.id]
       if (await page.locator('#prompt').count()) await click('#prompt')

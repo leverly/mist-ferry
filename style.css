@@ -150,6 +150,20 @@ nav,
 nav {
   margin-left: auto;
 }
+#view {
+  width: auto;
+  padding: 0 14px;
+  font-size: 14px;
+  color: #ffedbf;
+}
+body:has(#game[hidden]) #view,
+body:has(#overlay:not([hidden])) #view {
+  display: none;
+}
+@media (max-width: 850px) {
+  #view span { display: none; }
+  #view { padding: 0; }
+}
 .episode {
   pointer-events: auto;
   color: #fff0c5;
@@ -428,6 +442,39 @@ h1 b {
 #steer.riding button.held {
   color: #172b44;
   background: #ffe079;
+}
+@media (orientation: landscape) {
+  .following #panel {
+    left: 64%;
+    width: min(68%, 900px);
+  }
+}
+.following:has(#steer:not([hidden])) #panel {
+  left: 50%;
+  top: 3vh;
+  bottom: auto;
+  width: min(44%, 680px);
+}
+.following #rings {
+  left: 5%;
+  transform: none;
+}
+.following:has(#steer:not([hidden])) #dialog {
+  padding: 8px 16px 9px 10px;
+  gap: 10px;
+}
+.following:has(#steer:not([hidden])) #speech {
+  font-size: clamp(16px, 2.6vh, 24px);
+}
+@media (max-width: 1160px) {
+  .following:has(#steer:not([hidden])) #panel { top: max(11vh, 72px); width: 59%; }
+  .following:has(#steer:not([hidden])) #speaker { display: none; }
+  .following #rings { gap: 2px; font-size: 18px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .following:has(#steer:not([hidden])) #panel { top: 1vh; width: 43%; }
+  .following:has(#steer:not([hidden])) #dialog { padding: 4px 8px; }
+  .following:has(#steer:not([hidden])) #hint { margin-top: 3px; }
 }
 @media (max-height: 540px) {
   #steer.riding {

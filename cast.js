@@ -31,6 +31,9 @@ export const cast = {
   narrator: { name: '旁白', voice: 'bf_emma', speed: 0.92 },
 }
 
+// Relative model scales for characters standing on the same floor.
+export const castScale = { player: 0.87, finn: 0.857, dot: 0.565, pip: 0.52, ember: 0.658 }
+
 export function speakerName(role) {
   const { name, english } = cast[role]
   return english ? name + ' · ' + english : name

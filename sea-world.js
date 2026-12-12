@@ -3,6 +3,8 @@ import { animal, batch, box, brass, group, navy, oval, ring, pole } from './art.
 import { createLens } from './cinema.js'
 import { Lookout, gripWheel } from './lookout.js'
 import { wheel } from './world.js'
+import { helmStation } from './follow.js'
+import { castScale } from './cast.js'
 import { articulation } from './sound.js'
 import { createCourse } from './sea-course.js'
 import { createOcean, reef, portholes } from './sea-reef.js'
@@ -111,6 +113,7 @@ export async function createSea(canvas) {
   const cast = Object.fromEntries(fish.map((id) => [id, swimmingFish(scene, id)]))
   const sub = submersible(scene)
   const cockpit = pilot(camera)
+  const { station, steer } = helmStation(camera, 'sub')
   const gaze = new T.Vector2()
   const target = new T.Vector3()
   function resize() {
@@ -181,7 +184,7 @@ export async function createSea(canvas) {
       camera.rotation.y = -0.045 * gaze.x
     } else if (driving) {
       camera.position.set(ride.x, 0.055 * sin(ride.distance * 0.4), -ride.distance)
-      camera.rotation.set(0, -s.steering * 0.035, -0.031 * s.steering)
+      camera.rotation.set(s.follow ? -0.093 : 0, -s.steering * 0.035, -0.031 * s.steering)
     } else if (photo) {
       camera.position.set(zoom * ratio * 3.1, zoom * 0.66, -zoom * 5.9)
       camera.rotation.set(0, 0, 0)
@@ -210,7 +213,7 @@ export async function createSea(canvas) {
       target.set(s.x * 2 - 1, 1 - s.y * 2, 0.9).unproject(camera)
       lamp.target.position.copy(target)
     }
-    cockpit(s, cover || photo, dt)
+    cockpit(s, cover || photo || s.follow, dt)
     let mode = 'ribbon'
     if (cabin) mode = art === 'afraid' ? 'ribbon' : null
     if (driving) mode = 'trail'
@@ -249,16 +252,27 @@ export async function createSea(canvas) {
       pip.animate(t, articulation('pip'), s.id === 'school', wave, s.id === 'warn' || art === 'mouth')
     }
     player.root.visible = cover
+    station.visible = !!s.follow
+    if (s.follow) {
+      // Keep the lens inside the moving sub, clear of the wreck's walls.
+      const turn = driving ? s.steering : -s.pan
+      station.scale.setScalar(slope * (driving ? 0.235 : 0.25))
+      station.position.set((driving ? -0.145 : -0.327) * span, -0.778 * slope, -1)
+      station.rotation.set(0.18, -0.26 + turn * 0.13, 0.025 * turn)
+      steer(player, t, turn)
+      player.head.rotation.x += s.tilt
+    }
     if (cover) {
       // Leave space for Pip's glasses as he bobs behind Kiki on tablets.
       const narrow = 1 - smoothstep(ratio, 1.25, 1.58)
-      const scale = Math.min(1, ratio / 1.52) * (1 - 0.105 * narrow)
-      const offset = 0.057 + 0.016 * narrow
-      player.root.position.set(offset * span * 3.6, -2.22 * scale - 0.14, -3.6)
+      const scale = Math.min(castScale.player, ratio / 1.69)
+      const offset = 0.05 + 0.027 * narrow
+      player.root.position.set(offset * span * 3.6, -1.5, -3.6)
       player.root.scale.setScalar(scale)
       player.root.rotation.y = -0.18
       player.animate(t, 0, false, true)
-      buddy(0.825 + 0.012 * narrow, 0.475 - 0.067 * narrow, 0.68 * scale, 4.55, -0.49, true)
+      const pipHeight = scale * castScale.pip / castScale.player
+      buddy(0.825 + 0.012 * narrow, 0.475 - 0.067 * narrow, pipHeight, 4.55, -0.49, true)
       show('luna', 0.842, 0.79, 0.229, 2.8, 0.56, -0.1)
     } else if (art === 'reef' || art === 'school') {
       buddy(0.75, 0.422, 0.636, 4.35, -0.49, art === 'reef' || s.id === 'joke')
@@ -291,7 +305,7 @@ export async function createSea(canvas) {
       show('luna', 0.54 - 0.23 * progress, 0.42 + 0.08 * progress, 0.325, 3.45, PI - 0.62, -0.17)
     if (s.id === 'board') show('luna', 0.37, 0.42, 0.25, 3.7, PI - 0.45)
     if (driving) {
-      const luna = show('luna', ride.guide, 0.53, 0.115, 3, ride.blocked ? PI - 0.62 : -1.96)
+      const luna = show('luna', ride.guide, s.follow ? 0.467 : 0.53, 0.115, 3, ride.blocked ? PI - 0.62 : -1.96)
       luna.position.x += ride.x
       luna.position.z -= ride.distance
     }

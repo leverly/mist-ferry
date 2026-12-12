@@ -277,7 +277,7 @@ export const stages = [
     shot: 'dock',
     line: 'Take a lantern. Follow the little footprints.',
     hint: '带上灯，登上萤火岛',
-    target: ['提灯上岛', -1.06, 1.77, -71, 'hand'],
+    target: ['提灯上岛', 1.06, 1.77, -71, 'hand'],
   },
   {
     id: 'prints',

@@ -1,4 +1,4 @@
-import { createPin, helmControls, resetMic, respond, showPhrases } from './controls.js'
+import { createPin, helmControls, resetMic, respond, showPhrases, viewControl } from './controls.js'
 import * as T from 'three'
 import voices from './voices.js'
 import { makeWorld } from './world.js'
@@ -31,6 +31,7 @@ if (!$('lake').getContext('webgl2', { antialias: true, alpha: false })) {
 }
 const world = makeWorld($('lake'))
 const voyage = new Voyage(world)
+const showView = viewControl((follow) => (voyage.follow = follow))
 const params = new URLSearchParams(location.search)
 const entry = params.has('ride') ? 'glide' : params.has('finale') ? 'festival' : null
 const { chart, progress } = createAtlas(world.renderer, {
@@ -306,6 +307,7 @@ function enter(i, introduce = true) {
   $('answers').replaceChildren()
   $('scope').hidden = !['close', 'bridge'].includes(step.shot)
   const riding = step.id === 'glide'
+  showView(voyage.canFollow())
   $('steer').hidden = !step.drive && !riding
   $('steer').classList.toggle('riding', riding)
   $('forward').hidden = !riding
