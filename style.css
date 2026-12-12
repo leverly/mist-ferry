@@ -381,11 +381,39 @@ h1 b {
   justify-content: space-between;
 }
 #steer button {
+  touch-action: none;
   font-size: 50px;
   width: 70px;
   height: 70px;
   padding: 0;
   line-height: 1;
+}
+#steer.riding {
+  align-items: center;
+  gap: clamp(6px, 1.5vw, 20px);
+  top: 56%;
+}
+#steer #forward {
+  margin-left: auto;
+  width: clamp(104px, 15vw, 170px);
+  font-size: clamp(16px, 2.6vh, 23px);
+  border: 2px solid #fff2bb;
+  box-shadow: 0 4px 0 #ac6529, 0 5px 24px #08234666;
+}
+#steer #forward.moving {
+  color: #f1fffa;
+  background: #087a70;
+  border-color: #96ffe4;
+  box-shadow: 0 0 18px #4fffd68c;
+}
+#steer.riding button.held {
+  color: #172b44;
+  background: #ffe079;
+}
+@media (max-height: 540px) {
+  #steer.riding {
+    top: 46%;
+  }
 }
 #overlay {
   display: grid;

@@ -450,7 +450,7 @@ export const stages = [
     id: 'glide',
     shot: 'sail',
     line: 'Go under the bridge on the left! Through the ring!',
-    hint: '按住左右箭头或 A / D，穿过光环加速',
+    hint: '按住 W 或 ↑ 前进，松开停车。用 A / D 或 ← → 掌舵',
   },
   {
     id: 'home',

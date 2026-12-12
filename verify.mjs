@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 const browser = await chromium.connectOverCDP('http://localhost:29229')
 const tablet = process.argv.includes('--touch')
+const rideOnly = process.argv.includes('--ride')
 const viewport = tablet ? { width: 1024, height: 768 } : { width: 1440, height: 810 }
 const page = await browser.newPage({ viewport, hasTouch: tablet, deviceScaleFactor: 0.68 })
 const errors = []
@@ -26,7 +27,7 @@ await page.addInitScript(() => {
   }
 })
 const advance = (n) => page.evaluate((n) => advance(n), n)
-const shots = '/tmp/ferry-' + (tablet ? 'touch' : 'keys')
+const shots = (rideOnly ? '/tmp/ride-' : '/tmp/ferry-') + (tablet ? 'touch' : 'keys')
 await mkdir(shots, { recursive: true })
 const snap = (name) => page.screenshot({ path: shots + '/' + name + '.jpg', quality: 90 })
 const tap = async (selector, n = 0, key = 'Enter') => {
@@ -53,12 +54,14 @@ const ending = new Set()
 const answers = { rabbit: 1, two: 1, where: 1, duck: 2, route: 1, color: 1, lamp: 1, radio: tablet ? 2 : 0, location: 1, ticket: 1, cars: 1 }
 const sequences = { count: [1, 2, 0], sparks: [1, 2, 0], unlock: [2, 0, 1] }
 try {
-  await page.goto('http://localhost:4173/' + (tablet ? 'dist/Mist-Ferry.html' : ''))
+  const path = tablet ? 'dist/Mist-Ferry.html' : ''
+  await page.goto('http://localhost:4173/' + path + (rideOnly ? '?ride' : ''))
   await advance(2)
   await snap('title')
   await tap('#play')
   await advance(8)
-  assert.equal((await advance(1)).mapMode, 'intro')
+  if (rideOnly) assert.equal((await advance(1)).id, 'glide')
+  else assert.equal((await advance(1)).mapMode, 'intro')
   await tap('#pause', 0, 'Escape')
   assert((await advance(1)).paused)
   await tap('#resume')
@@ -115,7 +118,7 @@ try {
       assert.match(await page.locator('#story').innerText(), /逆行的红车厢/)
       assert.equal(state.completed, 6)
       assert.equal(await page.locator('.stop.lit').count(), 6)
-      assert.deepEqual(maps, [0, 1, 2, 3, 4, 5])
+      if (!rideOnly) assert.deepEqual(maps, [0, 1, 2, 3, 4, 5])
       await tap('#continue')
       await tap('#continue')
       const start = await advance(9)
@@ -126,28 +129,62 @@ try {
       break
     }
     if (id === 'glide') {
+      assert.equal((await advance(8)).ride.distance, 0, 'Idle boat must wait at the start')
+      const forward = await buttonPoint('#forward', 1)
+      if (tablet) await touch([forward])
+      else await page.keyboard.down('ArrowUp')
+      state = await advance(3)
+      assert(state.ride.distance > 0)
+      if (tablet) await touch([])
+      else await page.keyboard.up('ArrowUp')
+      assert.deepEqual((await advance(5)).ride, state.ride, 'Boat must stop on release')
+      if (!tablet) {
+        await page.bringToFront()
+        await page.mouse.move(forward.x, forward.y)
+        await page.mouse.down()
+        // Wait for Chromium to deliver the captured move before stepping the simulated clock.
+        await page.evaluate(() => {
+          document.getElementById('forward').addEventListener('pointermove', () => (window.dragged = true), { once: true })
+        })
+        await page.mouse.move(forward.x - 90, forward.y)
+        await page.waitForFunction(() => window.dragged, null, { polling: 25, timeout: 3000 })
+        const moved = await advance(2)
+        assert(moved.ride.x < state.ride.x && moved.ride.distance > state.ride.distance)
+        await page.mouse.up()
+        assert.deepEqual((await advance(2)).ride, moved.ride)
+        state = moved
+      }
+      if (!tablet) await page.keyboard.down('w')
       await tap('#pause', 0, 'Escape')
       assert.equal((await advance(3)).ride.distance, state.ride.distance)
       await tap('#resume')
+      assert.equal((await advance(2)).ride.distance, state.ride.distance)
+      if (!tablet) await page.keyboard.up('w')
       await tap('#chapter', 0, 'q')
       assert.equal((await advance(4)).ride.distance, state.ride.distance)
       await tap('#continue')
+      assert.equal((await advance(2)).ride.distance, state.ride.distance)
+      if (!tablet) await page.keyboard.down('w')
+      const left = await buttonPoint('#left', 2)
+      const right = await buttonPoint('#right', 2)
       for (let j = 0; j < 140 && state.ride; j++) {
         // Skip the first ring on touch to exercise recovery without a restart.
         const target = [tablet ? 0 : -3.6, 3.6, -3.6, 0, 0][state.ride.next]
         const dx = target - state.ride.x
-        if (Math.abs(dx) < 0.8) state = await advance(1)
-        else if (tablet) {
-          await tapSteer(dx)
+        const turn = Math.abs(dx) >= 0.8
+        if (tablet) {
+          await touch(turn ? [forward, dx > 0 ? right : left] : [forward])
           state = await advance(1)
           await touch([])
         } else {
           const key = dx > 0 ? 'd' : 'a'
-          await page.keyboard.down(key)
+          if (turn) await page.keyboard.down(key)
           state = await advance(1)
-          await page.keyboard.up(key)
+          if (turn) await page.keyboard.up(key)
         }
+        if (j === 5) await snap('underway')
       }
+      if (!tablet) await page.keyboard.up('w')
       assert.equal(state.id, 'home')
       assert.equal(await page.locator('#rings .lit').count(), tablet ? 3 : 4)
       continue
@@ -182,7 +219,11 @@ try {
   await browser.close()
 }
 
+async function buttonPoint(selector, id) {
+  const box = await page.locator(selector).boundingBox()
+  assert(box, 'Missing ' + selector)
+  return { id, x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
 async function tapSteer(dx) {
-  const box = await page.locator(dx > 0 ? '#right' : '#left').boundingBox()
-  await touch([{ x: box.x + box.width / 2, y: box.y + box.height / 2 }])
+  await touch([await buttonPoint(dx > 0 ? '#right' : '#left', 1)])
 }

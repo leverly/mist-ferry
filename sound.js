@@ -1,6 +1,6 @@
 import voices from './voices.js'
 let context, master, voiceSource, meter, levels
-let wind, rhythm
+let wind, windGain, rhythm
 const buffers = new Map()
 let speechToken = 0,
   listener
@@ -31,10 +31,14 @@ export function chime() {
   tone()
   tone(880, 0.85, 0.092, 0.14)
 }
+export function rideWind(moving) {
+  if (windGain) windGain.gain.setTargetAtTime(moving ? 0.09 : 0, context.currentTime, 0.06)
+}
 export function rideMusic(active) {
   if (!context) return
   wind?.stop()
   wind = null
+  windGain = null
   clearInterval(rhythm)
   if (!active) return
   const noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate)
@@ -46,9 +50,9 @@ export function rideMusic(active) {
   const filter = context.createBiquadFilter()
   filter.type = 'lowpass'
   filter.frequency.value = 850
-  const gain = context.createGain()
-  gain.gain.value = 0.09
-  wind.connect(filter).connect(gain).connect(master)
+  windGain = context.createGain()
+  windGain.gain.value = 0
+  wind.connect(filter).connect(windGain).connect(master)
   wind.start()
   let beat = 0
   const riff = [294, 440, 587, 740, 880, 740, 587, 440, 392, 494, 587, 784, 880, 659, 554, 440]

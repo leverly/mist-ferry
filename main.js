@@ -8,6 +8,7 @@ import {
   audio,
   startMusic,
   rideMusic,
+  rideWind,
   pauseSound,
   stopVoice,
   mute,
@@ -27,7 +28,8 @@ if (!$('lake').getContext('webgl2', { antialias: true, alpha: false })) {
 }
 const world = makeWorld($('lake'))
 const voyage = new Voyage(world)
-const finale = new URLSearchParams(location.search).has('finale')
+const params = new URLSearchParams(location.search)
+const entry = params.has('ride') ? 'glide' : params.has('finale') ? 'festival' : null
 createAtlas(world)
 let actor,
   mapMode,
@@ -44,6 +46,7 @@ let pins = [],
   spoken = '',
   wrongCount = 0
 const keys = new Set()
+const pointers = new Map()
 const clamp = T.MathUtils.clamp
 for (const key of ['badge', 'full', 'sound', 'pause']) $(key).innerHTML = icon(key)
 $('repeat').innerHTML = icon('sound')
@@ -343,8 +346,7 @@ $('retell').onclick = () => {
 }
 function enter(i, introduce = true) {
   index = i
-  keys.clear()
-  drag = null
+  release()
   stopVoice()
   const step = stages[i]
   if (step.id === 'end') {
@@ -362,7 +364,6 @@ function enter(i, introduce = true) {
   }
   if (step.id === 'festival') completed = 6
   voyage.enter(step)
-  voyage.steering = 0
   deadline = 0
   action = null
   locked = false
@@ -374,6 +375,8 @@ function enter(i, introduce = true) {
   $('scope').hidden = !['close', 'bridge'].includes(step.shot)
   const riding = step.id === 'glide'
   $('steer').hidden = !step.drive && !riding
+  $('steer').classList.toggle('riding', riding)
+  $('forward').hidden = !riding
   $('rings').hidden = !riding
   $('teaser').hidden = !step.teaser
   $('teaser').querySelector('h2').hidden = step.id !== 'preview'
@@ -392,11 +395,12 @@ function enter(i, introduce = true) {
   if (step.id === 'runaway') tone(880, 0.95, 0.09, 0, 220)
   if (step.id === 'preview') [440, 554, 659, 988].forEach((hz, i) => tone(hz, 2.4, 0.09, i * 0.17))
   progress(step.part, completed)
-  if (riding) $('place').textContent = '极速返航 · 月牙港'
+  if (riding) updateDistance()
   if (step.id === 'home' || step.teaser) $('place').textContent = '月牙港 · 航海日志'
   line(step.line)
   $('translateLine').hidden = !challenge || step.speaker !== 'narrator'
   hint($('translateLine').hidden ? step.hint : '')
+  if (riding && matchMedia('(pointer: coarse)').matches) hint('按住「前进」左右拖动掌舵，也可以用另一只手按方向键')
   if (step.id === 'home') hint(step.hint + '　·　光环 ' + voyage.ride.score + ' / 4')
   if (step.say) respond(step)
   if (step.sequence) sequence(step)
@@ -412,7 +416,7 @@ function enter(i, introduce = true) {
 function next() {
   enter(index + 1)
 }
-function start(fromFinale = false) {
+function start(firstStep = null) {
   paused = false
   mapMode = null
   $('atlas').hidden = true
@@ -422,17 +426,33 @@ function start(fromFinale = false) {
   voyage.reset()
   startMusic()
   rideMusic(false)
-  if (fromFinale) {
+  if (firstStep) {
+    completed = 6
     world.tickets.forEach((ticket) => (ticket.visible = false))
     voyage.lid = 1
     voyage.boarding.fill(1)
-    enter(stages.findIndex((step) => step.id === 'festival'), false)
+    enter(stages.findIndex((step) => step.id === firstStep), false)
   } else enter(0)
+}
+function updateDistance() {
+  const label = '距月牙港 ' + voyage.ride.remaining + ' 米'
+  if ($('place').textContent !== label) $('place').textContent = label
+}
+function setForward(active) {
+  if (voyage.forward === active) return
+  voyage.forward = active
+  rideWind(active)
+  $('forward').classList.toggle('moving', active)
+  $('forward').textContent = active ? '松开停车' : '按住前进'
 }
 function release() {
   drag = null
   keys.clear()
+  pointers.clear()
   voyage.steering = 0
+  setForward(false)
+  $('left').classList.remove('held')
+  $('right').classList.remove('held')
 }
 function pause() {
   if (index < 0 || paused || mapMode === 'end') return
@@ -442,7 +462,9 @@ function pause() {
   resetMic()
   $('overlay').hidden = false
   $('heading').textContent = '航行暂停'
-  $('message').textContent = '拖动画面看四周，点发光圆圈探索。点击左上角航海日志重听线索。'
+  $('message').textContent = voyage.step.id === 'glide'
+    ? '按住「前进」或 W / ↑ 开船，松开停车。按左右箭头或 A / D 掌舵。'
+    : '拖动画面看四周，点发光圆圈探索。点击左上角航海日志重听线索。'
 }
 function resume() {
   if (!paused || voyage.step.id === 'end') return
@@ -455,21 +477,28 @@ function resume() {
 $('pause').onclick = () => pause()
 $('resume').onclick = resume
 $('restart').onclick = () => start()
-$('play').innerHTML = icon('play') + (finale ? '从灯会开始' : '开始冒险')
-if (finale) document.querySelector('#cover p').textContent = '极速返航　·　下一集预告'
+$('play').innerHTML = icon('play') + (entry === 'glide' ? '掌舵返航' : entry ? '从灯会开始' : '开始冒险')
+if (entry) document.querySelector('#cover p').textContent = '极速返航　·　下一集预告'
 $('play').disabled = false
-$('play').onclick = () => start(finale)
+$('play').onclick = () => start(entry)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 window.addEventListener('blur', release)
-for (const id of ['left', 'right']) {
+for (const id of ['left', 'right', 'forward']) {
   const control = $(id)
   control.onpointerdown = (e) => {
+    if (paused || mapMode || e.button !== 0) return
     control.setPointerCapture(e.pointerId)
-    voyage.steering = id === 'left' ? -1 : 1
+    pointers.set(e.pointerId, { id, startX: e.clientX, turn: 0 })
   }
-  control.onlostpointercapture = () => (voyage.steering = 0)
+  control.onpointerup = control.onpointercancel = control.onlostpointercapture = (e) => pointers.delete(e.pointerId)
+}
+$('forward').onpointermove = (e) => {
+  const pointer = pointers.get(e.pointerId)
+  if (!pointer) return
+  const dx = e.clientX - pointer.startX
+  pointer.turn = Math.abs(dx) < 16 ? 0 : clamp(dx / 55, -1, 1)
 }
 $('lake').onpointerdown = (e) => {
   if (paused || mapMode || index < 0) return
@@ -500,7 +529,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Enter' || e.code === 'Space') {
     e.preventDefault()
-    if (index < 0) return start(finale)
+    if (index < 0) return start(entry)
     if (paused) return resume()
     if ($('prompt')) return showPhrases()
     return buttons.find((btn) => btn.isConnected && !btn.hidden && !btn.disabled)?.click()
@@ -517,10 +546,7 @@ window.addEventListener('keydown', (e) => {
     buttons.filter((btn) => btn.isConnected && !btn.hidden)[Number(e.key) - 1]?.click()
   keys.add(e.code)
 })
-window.addEventListener('keyup', (e) => {
-  keys.delete(e.code)
-  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) voyage.steering = 0
-})
+window.addEventListener('keyup', (e) => keys.delete(e.code))
 let gamepadIndex = null
 window.addEventListener('gamepadconnected', (e) => {
   gamepadIndex = e.gamepad.index
@@ -536,7 +562,21 @@ function controls(dt) {
   const vertical = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))
   const roll = pad && Math.abs(pad.axes[0]) > 0.18 ? pad.axes[0] : horizontal
   if (voyage.step.drive || voyage.step.id === 'glide') {
-    if (pad || horizontal) voyage.steering = roll
+    let forward = keys.has('KeyW') || keys.has('ArrowUp') || !!pad?.buttons[7]?.pressed
+    let turn = 0
+    let dragTurn = 0
+    for (const pointer of pointers.values()) {
+      if (pointer.id === 'forward') {
+        forward = true
+        dragTurn = pointer.turn
+      } else turn += pointer.id === 'left' ? -1 : 1
+    }
+    voyage.steering = clamp(turn || roll || dragTurn, -1, 1)
+    if (voyage.step.id === 'glide') {
+      setForward(forward)
+      $('left').classList.toggle('held', voyage.steering < 0)
+      $('right').classList.toggle('held', voyage.steering > 0)
+    }
   } else look(-roll * dt, vertical * dt)
   if (!drag && !roll && !vertical) {
     voyage.pan *= Math.exp(-dt * 1.43)
@@ -597,6 +637,7 @@ function loop(now) {
       const fade = cut && elapsed < duration ? Math.sin((Math.PI * elapsed) / duration) ** 2 : 0
       $('mist').style.opacity = step.id === 'home' ? Math.max(0, 1 - elapsed * 1.7) : fade
       if (step.drive || step.id === 'glide') {
+        if (step.id === 'glide') updateDistance()
         const dx = step.drive ? lanes[leg] - world.hull.position.x : voyage.ride.target - voyage.ride.x
         $('left').classList.toggle('guide', dx < -0.97)
         $('right').classList.toggle('guide', dx > 0.97)
@@ -625,5 +666,5 @@ window.__game = () => ({
   calls: world.renderer.info.render.calls,
   triangles: world.renderer.info.render.triangles,
 })
-if (new URLSearchParams(location.search).has('autostart')) start(finale)
+if (params.has('autostart')) start(entry)
 requestAnimationFrame(loop)

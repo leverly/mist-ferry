@@ -31,6 +31,7 @@ export class Voyage {
     this.lid = 0
     this.boarding = [0, 0]
     this.steering = 0
+    this.forward = false
     this.leg = 0
     this.flash = 0
     this.w.hull.position.set(0, 0.48, 0)
@@ -230,7 +231,7 @@ export class Voyage {
   update(dt) {
     this.time += dt
     this.elapsed += dt
-    if (this.step.id === 'glide') return this.ride.update(dt, this.steering, this.elapsed, this.w)
+    if (this.step.id === 'glide') return this.ride.update(dt, this.steering, this.forward, this.elapsed, this.w)
     if (this.step.teaser && !this.step.shot) {
       this.express ??= new CloudExpress()
       return this.express.draw(this.step.id, this.elapsed, this.w)

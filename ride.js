@@ -193,6 +193,8 @@ export class MoonRide {
   }
   reset() {
     this.distance = 0
+    this.speed = 0
+    this.waterTime.value = 0
     this.x = 0
     this.bank = 0
     this.next = 0
@@ -202,21 +204,29 @@ export class MoonRide {
   get target() {
     return gates[this.next]?.x ?? 0
   }
-  update(dt, steering, elapsed, world) {
+  get remaining() {
+    return Math.ceil(finish - this.distance)
+  }
+  update(dt, steering, forward, elapsed, world) {
     const { camera, scene } = this
-    this.boost = Math.max(0, this.boost - dt * 0.62)
-    const speed = (17 + 9 * smoothstep(elapsed, 0, 7) + this.boost * 11)
-      * (1 - 0.74 * smoothstep(this.distance, 425, finish))
+    // Waiting at the helm must not build up speed or spend a ring boost.
+    if (forward) {
+      this.boost = Math.max(0, this.boost - dt * 0.62)
+      this.speed = (17 + 9 * smoothstep(this.distance, 0, 140) + this.boost * 11)
+        * (1 - 0.74 * smoothstep(this.distance, 425, finish))
+    } else {
+      this.speed = 0
+    }
     const previousX = this.x
-    this.x = clamp(this.x + steering * dt * 6.4, -5.1, 5.1)
+    if (forward) this.x = clamp(this.x + steering * dt * 6.4, -5.1, 5.1)
     this.bank = T.MathUtils.damp(this.bank, steering, 6, dt)
-    const advance = speed * dt
+    const advance = Math.min(this.speed * dt, finish - this.distance)
     this.distance += advance
     const d = this.distance
     this.bridges.visible = d < gates[0].distance - 0.65
     const gate = gates[this.next]
     let event
-    if (gate && d >= gate.distance) {
+    if (advance > 0 && gate && d >= gate.distance) {
       // Judge at the crossing even when a slow frame overshoots the ring.
       const x = T.MathUtils.lerp(this.x, previousX, (d - gate.distance) / advance)
       const hit = Math.abs(gate.x - x) < 2.15
@@ -231,16 +241,19 @@ export class MoonRide {
       hoop.visible = i === this.next
       hoop.rotation.z = elapsed * 0.88
     })
-    this.waterTime.value = elapsed
+    this.waterTime.value += dt * (forward ? 1 : 0.08)
     const jump = clamp((d - 389) / 44, 0, 1)
     const height = 2.7 * smoothstep(d, 372, 389) * (1 - jump) + 6 * Math.sin(jump * Math.PI)
     camera.aspect = world.camera.aspect
-    camera.fov = 56 + speed * 0.61 + (camera.aspect < 1 ? 12 : 0)
+    const fov = 56 + this.speed * 0.61 + (camera.aspect < 1 ? 12 : 0)
+    camera.fov = T.MathUtils.damp(camera.fov, fov, 8, dt)
     camera.updateProjectionMatrix()
-    camera.position.set(center(d) + this.x, 1.85 + height + 0.046 * Math.sin(elapsed * 14), -d)
+    const bob = forward ? 0.046 * Math.sin(elapsed * 14) : 0.025 * Math.sin(elapsed * 2)
+    camera.position.set(center(d) + this.x, 1.85 + height + bob, -d)
     camera.lookAt(center(d + 14) + this.x, 1.9 + height * 0.48, -d - 14)
-    camera.rotateZ(-this.bank * 0.105 + slope(d + 35) * 0.15)
+    camera.rotateZ((forward ? -this.bank * 0.105 : 0) + slope(d + 35) * 0.15)
     this.helm.rotation.z = -this.bank * 0.85
+    this.streaks.visible = forward
     this.streaks.material.uniforms.distance.value = d
     this.streaks.material.uniforms.boost.value = this.boost
     world.renderer.render(scene, camera)
