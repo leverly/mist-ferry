@@ -126,7 +126,7 @@ export function chart(part, done, review) {
     ? '航行日志　' + done + ' / 6'
     : done
       ? '已点亮　' + missions[done - 1].reward
-      : '动物王国　·　雾里的末班船'
+      : '奇妙探险记　·　雾里的末班船'
   $('goal').textContent = done === 6 ? '六站全亮，灯会开始了！' : current.place + ' · ' + current.goal
   paintChart(done)
   document.querySelectorAll('.stop').forEach((stop, i) => {
