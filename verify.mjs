@@ -1,6 +1,22 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { cast } from './cast.js'
+import voices from './voices.js'
+import seaVoices from './sea-voices.js'
+
+const identities = Object.values(cast).map(({ voice }) => voice)
+assert.equal(new Set(identities).size, identities.length, 'Each character needs a distinct voice')
+for (const bank of [voices, seaVoices]) {
+  for (const [actor, clips] of Object.entries(bank)) {
+    assert(cast[actor], actor)
+    for (const line of Object.keys(clips)) assert.doesNotMatch(line, /\p{Script=Han}/u)
+  }
+}
+const lines = JSON.parse(execFileSync('node', ['voice-lines.mjs']))
+for (const [actor, line] of lines) assert(voices[actor]?.[line], actor + ' ' + line)
+
 const browser = await chromium.connectOverCDP('http://localhost:29229')
 const tablet = process.argv.includes('--touch')
 const rideOnly = process.argv.includes('--ride')
@@ -51,13 +67,16 @@ const touch = (touchPoints) =>
   cdp.send('Input.dispatchTouchEvent', { type: touchPoints.length ? 'touchStart' : 'touchEnd', touchPoints })
 const maps = []
 const ending = new Set()
-const answers = { rabbit: 1, two: 1, where: 1, duck: 2, route: 1, color: 1, lamp: 1, radio: tablet ? 2 : 0, location: 1, ticket: 1, cars: 1 }
+const answers = { rabbit: 1, two: 1, where: 1, duck: 2, route: 1, color: 1, lamp: 1, radio: tablet ? 2 : 0, location: 1, ticket: 1, tails: 1 }
 const sequences = { count: [1, 2, 0], sparks: [1, 2, 0], unlock: [2, 0, 1] }
 try {
   const path = tablet ? 'dist/Mist-Ferry.html' : ''
   await page.goto('http://localhost:4173/' + path + (rideOnly ? '?ride' : ''))
   await advance(2)
+  assert.match(await page.title(), /奇奇探险记/)
+  assert.equal(await page.locator('#brand').textContent(), '奇奇探险记')
   await snap('title')
+  if (tablet && !rideOnly) await tap('#challenge')
   await tap('#play')
   await advance(8)
   if (rideOnly) assert.equal((await advance(1)).id, 'glide')
@@ -70,12 +89,25 @@ try {
   for (let i = 0; i < 85; i++) {
     let state = await advance(1)
     for (let k = 0; k < 180 && state.locked && !state.mapMode; k++) {
-      if (['home', 'whistle', 'express', 'cars', 'runaway', 'preview'].includes(state.id)) ending.add(state.id)
+      if (['home', 'ripples', 'silver', 'tails', 'submarine', 'preview'].includes(state.id)) ending.add(state.id)
+      if (['ripples', 'silver', 'submarine', 'preview'].includes(state.id) && Math.abs(state.elapsed - 2) < 0.01) {
+        if (state.id === 'preview') {
+          const title = page.locator('#teaser h2')
+          assert.equal(await title.innerText(), '那条鱼有一万条尾巴')
+          await title.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)))
+        }
+        await snap(state.id)
+      }
       if (state.id === 'promise' && state.elapsed < 0.24) await snap('fiesta')
       state = await advance(1)
     }
     if (state.mapMode === 'intro') {
       maps.push(state.completed)
+      if (tablet && !state.completed) {
+        assert(await page.locator('#story p').isHidden())
+        await tap('#translate')
+        assert(await page.locator('#story p').isVisible())
+      }
       await snap('map' + state.completed)
       assert.equal(await page.locator('.stop.lit').count(), state.completed)
       assert.equal(await page.locator('#friends .lit').count(), [1, 2, 4, 5, 6, 6][state.completed])
@@ -88,7 +120,15 @@ try {
       console.log(id, state.calls, state.triangles)
       await snap(id)
       if (id === 'location') assert(tablet, 'Full report should skip the location prompt')
+      if (id === 'tails') {
+        assert.equal(await page.locator('#speaker').innerText(), '皮普 · Pip')
+        if (await page.locator('#prompt').count()) await tap('#prompt')
+        await tap('#answers button:not(.mic)', 0, '1')
+        assert.equal((await advance(2)).id, 'tails')
+        assert.match(await page.locator('#speech').innerText(), /little tails/)
+      }
       if (id === 'rabbit') {
+        if (await page.locator('#prompt').count()) await tap('#prompt')
         await tap('#answers button:not(.mic)', 0, '1')
         assert.equal((await advance(2)).id, id)
         assert.match(await page.locator('#speech').innerText(), /long ears/)
@@ -115,8 +155,8 @@ try {
       ticks = 0
     } else if (++ticks > 4) throw Error('Stuck at ' + id)
     if (id === 'end') {
-      assert.deepEqual([...ending], ['home', 'whistle', 'express', 'cars', 'runaway', 'preview'])
-      assert.match(await page.locator('#story').innerText(), /逆行的红车厢/)
+      assert.deepEqual([...ending], ['home', 'ripples', 'silver', 'tails', 'submarine', 'preview'])
+      assert.match(await page.locator('#story').innerText(), /那条鱼有一万条尾巴/)
       assert.equal(state.completed, 6)
       assert.equal(await page.locator('.stop.lit').count(), 6)
       if (!rideOnly) assert.deepEqual(maps, [0, 1, 2, 3, 4, 5])

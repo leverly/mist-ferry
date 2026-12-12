@@ -1,8 +1,8 @@
 import { chapters, calls, feedback, scenes } from './sea-lesson.js'
 
 const lines = []
-for (const [, word, , en, zh] of chapters) {
-  lines.push(['player', word], ['narrator', en], ['narratorZh', zh])
+for (const [, word, , en] of chapters) {
+  lines.push(['player', word], ['narrator', en])
 }
 for (const { role, line, options, retry } of scenes.flat()) {
   lines.push([role, line])

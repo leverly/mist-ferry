@@ -3,7 +3,8 @@ import * as T from 'three'
 import voices from './voices.js'
 import { makeWorld } from './world.js'
 import { icon } from './icons.js'
-import { missions, stages, calls, cast, symbols } from './lesson.js'
+import { missions, stages, calls, symbols } from './lesson.js'
+import { speakerName } from './cast.js'
 import { createAtlas } from './atlas.js'
 import { Voyage, lanes } from './voyage.js'
 import {
@@ -16,7 +17,6 @@ import {
   stopVoice,
   mute,
   speak,
-  speakSeq,
   tone,
   chime,
   readingTime,
@@ -83,50 +83,30 @@ $('repeat').onclick = () => {
   else replay()
   resetMic()
 }
-const narratorZh = new Map()
-for (const mission of missions) narratorZh.set(mission.story, mission.zh)
-for (const step of stages) {
-  if (step.speaker === 'narrator') narratorZh.set(step.line, step.hint)
-}
 let challenge = false
 $('challenge').onclick = () => {
   challenge = !challenge
   $('challenge').setAttribute('aria-pressed', challenge)
-  $('challenge').textContent = challenge ? '英语挑战 · 中文按需听' : '双语旁白 · 切换挑战'
+  $('challenge').textContent = challenge ? '英语挑战 · 按需看中文' : '英语配音 · 切换挑战'
 }
-$('translate').onclick = $('translateLine').onclick = () => {
-  if (audio.muted) $('sound').click()
-  const text = mapMode ? missions[completed].zh : narratorZh.get(spoken)
-  if (!text) return
-  const duration = readingTime('narratorZh', text) + 1
-  if (mapMode) {
-    mapTime = duration
-    $('story').querySelector('p').hidden = false
-  } else {
-    deadline = Math.max(deadline, voyage.elapsed + duration)
-    hint(text)
-  }
-  speak(text, 'narratorZh')
+$('translate').onclick = () => {
+  $('story').querySelector('p').hidden = false
+  mapTime = Math.max(mapTime, 4)
 }
-function speakRole(text, role) {
-  const zh = !challenge && narratorZh.get(text)
-  if (role === 'narrator' && zh) speakSeq([[text, role], [zh, 'narratorZh']])
-  else speak(text, role)
-}
-function speechTime(role, text) {
-  const zh = !challenge && narratorZh.get(text)
-  return readingTime(role, text) + (role === 'narrator' && zh ? readingTime('narratorZh', zh) : 0)
+$('translateLine').onclick = () => {
+  hint(voyage.step.hint)
+  deadline = Math.max(deadline, voyage.elapsed + 4)
 }
 function replay() {
-  if (locked && action === next) deadline = Math.max(deadline, voyage.elapsed + speechTime(actor, spoken))
-  speakRole(spoken, actor)
+  if (locked && action === next) deadline = Math.max(deadline, voyage.elapsed + readingTime(actor, spoken))
+  speak(spoken, actor)
 }
 function line(text, role = voyage.step.speaker) {
   spoken = text
   actor = role
-  $('speaker').textContent = cast[role]
+  $('speaker').textContent = speakerName(role)
   $('speech').textContent = text
-  speakRole(text, role)
+  speak(text, role)
 }
 function hint(text) {
   $('hint').textContent = text
@@ -158,10 +138,10 @@ function answer(words, oral) {
     if (!oral) line(words, 'player')
     else {
       $('speech').textContent = words
-      $('speaker').textContent = cast.player
+      $('speaker').textContent = speakerName('player')
     }
     const complete = step.detail?.test(words)
-    later(oral ? 1.35 : Math.max(1.6, speechTime(actor, spoken)), complete ? () => enter(index + 2) : next)
+    later(oral ? 1.35 : Math.max(1.6, readingTime(actor, spoken)), complete ? () => enter(index + 2) : next)
   } else {
     wrongCount++
     showPhrases(buttons)
@@ -197,7 +177,7 @@ function sequence(step) {
       voyage.progress++
       tone(440 + 110 * voyage.progress)
       hint(step.hint + '　' + voyage.progress + ' / 3')
-      later(speechTime(actor, spoken), voyage.progress === step.sequence.length ? next : () => {})
+      later(readingTime(actor, spoken), voyage.progress === step.sequence.length ? next : () => {})
     }
   }
 }
@@ -242,8 +222,8 @@ function pinsForStep(step) {
 }
 function narrate() {
   const { story } = missions[completed]
-  mapTime = speechTime('narrator', story) + 1
-  speakRole(story, 'narrator')
+  mapTime = readingTime('narrator', story) + 1
+  speak(story, 'narrator')
 }
 function openMap(mode) {
   mapMode = mode
@@ -262,8 +242,8 @@ function openMap(mode) {
   if (mode === 'intro') narrate()
   if (mode === 'end') {
     $('goal').textContent = '六站全亮，平安返航！'
-    $('story').querySelector('strong').textContent = 'Everyone’s home, Captain!'
-    $('story').querySelector('p').textContent = '返航点亮 ' + voyage.ride.score + ' / 4 道光环　·　彩蛋《逆行的红车厢》　·　点站点重听线索'
+    $('story').querySelector('strong').textContent = 'Everyone’s home, Kiki!'
+    $('story').querySelector('p').textContent = '返航点亮 ' + voyage.ride.score + ' / 4 道光环　·　下集《那条鱼有一万条尾巴》　·　点站点重听线索'
     $('retell').hidden = true
     $('continue').textContent = '再玩一次'
   }
@@ -339,12 +319,10 @@ function enter(i, introduce = true) {
   if (step.id === 'home') {
     rideMusic(false)
     chime()
-    for (const hz of [370, 466, 554]) tone(hz, 1.65, 0.057, 4.25, hz * 1.04)
   }
-  if (step.id === 'express') {
-    for (const hz of [370, 466, 554]) tone(hz, 1.4, 0.052, 2.6, hz * 0.97)
+  if (step.id === 'ripples' || step.id === 'submarine') {
+    for (let i = 0; i < 5; i++) tone(240 + 52 * i, 0.32, 0.045, i * 0.12, 610 + 67 * i)
   }
-  if (step.id === 'runaway') tone(880, 0.95, 0.09, 0, 220)
   if (step.id === 'preview') [440, 554, 659, 988].forEach((hz, i) => tone(hz, 2.4, 0.09, i * 0.17))
   progress(step.part, completed)
   if (riding) updateDistance()
@@ -368,7 +346,7 @@ function enter(i, introduce = true) {
     for (const delay of [4.6, 4.91, 5.36]) tone(816, 0.24, 0.14, delay, 357)
   }
   if (step.id === 'festival') for (let i = 0; i < 8; i++) tone(294 * 2 ** (i / 5), 2.5, 0.11, i * 0.34)
-  if (step.auto) later(Math.max(step.auto, speechTime(actor, spoken)), next)
+  if (step.auto) later(Math.max(step.auto, readingTime(actor, spoken)), next)
   else later(Math.max(1.23, voyage.duration), () => {})
 }
 function next() {
@@ -433,7 +411,7 @@ $('pause').onclick = () => pause()
 $('resume').onclick = resume
 $('restart').onclick = () => start()
 $('play').innerHTML = icon('play') + (entry === 'glide' ? '掌舵返航' : entry ? '从灯会开始' : '开始冒险')
-if (entry) document.querySelector('#cover p').textContent = '极速返航　·　片尾彩蛋'
+if (entry) document.querySelector('#cover p').textContent = '极速返航　·　第二集预告'
 $('play').disabled = false
 $('play').onclick = () => start(entry)
 document.addEventListener('visibilitychange', () => {

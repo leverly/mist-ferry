@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cast } from './lesson.js'
+import { cast, speakerName } from './cast.js'
 import { icon } from './icons.js'
 
 const $ = (id) => document.getElementById(id)
@@ -32,8 +32,11 @@ function portraits(renderer, actors) {
     const badge = document.createElement('div')
     const img = new Image()
     img.src = renderer.domElement.toDataURL()
-    img.alt = cast[id].split(' · ')[0]
-    badge.append(img, id === 'player' ? '奇奇·你' : cast[id].split(' · ')[1])
+    badge.title = speakerName(id) + '　' + cast[id].profile
+    img.alt = ''
+    const label = document.createElement('span')
+    label.textContent = cast[id].name
+    badge.append(img, label, cast[id].english)
     $('friends').append(badge)
     studio.remove(model)
   }

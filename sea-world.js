@@ -5,7 +5,7 @@ import { Lookout, gripWheel } from './lookout.js'
 import { wheel } from './world.js'
 import { articulation } from './sound.js'
 import { createCourse } from './sea-course.js'
-import { water, reef, portholes } from './sea-reef.js'
+import { createOcean, reef, portholes } from './sea-reef.js'
 import { school, swimmingFish, submersible } from './sea-fish.js'
 
 const ports = [0.21, 0.5, 0.79]
@@ -98,22 +98,16 @@ export async function createSea(canvas) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(55, 1, 0.05, 95)
   scene.add(camera)
-  scene.fog = new T.FogExp2(0x2598b1, 0.043)
-  const sun = new T.DirectionalLight(0xffe8ba, 2.16)
-  sun.position.set(-4, 8, 4)
-  const rim = new T.DirectionalLight(0x95faff, 2.35)
-  rim.position.set(2, 3, -4)
-  const ambient = new T.HemisphereLight(0xc9f5ff, 0x94a4d3, 1.85)
+  const { ocean, ambient, sun } = createOcean(scene)
   const lamp = new T.SpotLight(0xffefbd, 0, 22, 0.201, 0.87, 1.64)
-  scene.add(ambient, sun, rim, lamp, lamp.target)
-  const ocean = water(scene)
+  scene.add(lamp, lamp.target)
   const { coast, plant } = reef(scene)
   const windows = portholes(scene, plant)
   const course = createCourse(scene, plant)
   const shoal = school(scene, coarse)
   const pip = diver(scene)
-  const player = animal(scene, 'monkey', 0, 0, 0)
-  const finn = animal(new T.Group(), 'otter', 0, 0, 0)
+  const player = animal(scene, 'player', 0, 0, 0)
+  const finn = animal(new T.Group(), 'finn', 0, 0, 0)
   const cast = Object.fromEntries(fish.map((id) => [id, swimmingFish(scene, id)]))
   const sub = submersible(scene)
   const cockpit = pilot(camera)

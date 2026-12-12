@@ -4,8 +4,19 @@ import { timber } from './surfaces.js'
 
 const { sin, cos, PI } = Math
 
+export function createOcean(scene) {
+  scene.fog = new T.FogExp2(0x2598b1, 0.043)
+  const sun = new T.DirectionalLight(0xffe8ba, 2.16)
+  sun.position.set(-4, 8, 4)
+  const rim = new T.DirectionalLight(0x95faff, 2.35)
+  rim.position.set(2, 3, -4)
+  const ambient = new T.HemisphereLight(0xc9f5ff, 0x94a4d3, 1.85)
+  scene.add(ambient, sun, rim)
+  return { ocean: water(scene), ambient, sun }
+}
+
 // The water follows the distant horizon. Sand and reef stay in world space.
-export function water(scene) {
+function water(scene) {
   const time = { value: 0 }
   const sky = new T.Mesh(
     new T.SphereGeometry(75, 32, 16),

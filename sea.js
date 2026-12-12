@@ -1,5 +1,5 @@
 import { createAtlas } from './atlas.js'
-import { cast } from './lesson.js'
+import { speakerName } from './cast.js'
 import { createPin, helmControls, resetMic, respond, showPhrases } from './controls.js'
 import { seaAtlas, chapters, scenes, calls, examples, feedback } from './sea-lesson.js'
 import { createSea } from './sea-world.js'
@@ -77,7 +77,7 @@ function resetControls() {
 function say(role, en, zh) {
   resetMic()
   caption = { role, en, zh }
-  $('speaker').textContent = cast[role]
+  $('speaker').textContent = speakerName(role)
   $('speech').textContent = en
   $('hint').textContent = challenge ? '' : zh
   $('translateLine').hidden = !challenge || !zh
@@ -92,13 +92,10 @@ function hint(key) {
   lastFeedback = state.clock
   say('finn', ...feedback[key])
 }
-function speakStory(zhOnly = false) {
-  const [, , , en, zh] = chapters[chapter]
-  const english = [en, 'narrator'],
-    chinese = [zh, 'narratorZh']
-  const lines = zhOnly ? [chinese] : challenge ? [english] : [english, chinese]
-  mapTime = 1 + lines.reduce((sum, [line, role]) => sum + readingTime(role, line), 0)
-  speakSeq(lines)
+function speakStory() {
+  const story = chapters[chapter][3]
+  mapTime = readingTime('narrator', story) + 1
+  speak(story, 'narrator')
 }
 function unmute() {
   if (audio.muted) $('sound').click()
@@ -385,13 +382,12 @@ $('retell').onclick = () => {
   else speakStory()
 }
 $('translate').onclick = () => {
-  unmute()
   $('story').querySelector('p').hidden = false
-  speakStory(true)
+  mapTime = Math.max(mapTime, 4)
 }
-$('translateLine').textContent = '看中文'
 $('translateLine').onclick = () => {
   $('hint').textContent = caption.zh
+  if (delay > 0) delay = Math.max(delay, 4)
 }
 $('sound').onclick = () => {
   mute()
@@ -407,7 +403,7 @@ $('full').onclick = () => {
 $('challenge').onclick = () => {
   challenge = !challenge
   $('challenge').setAttribute('aria-pressed', challenge)
-  $('challenge').textContent = challenge ? '英语挑战 · 中文按需听' : '双语旁白 · 切换挑战'
+  $('challenge').textContent = challenge ? '英语挑战 · 按需看中文' : '英语配音 · 切换挑战'
 }
 $('play').onclick = start
 window.addEventListener('blur', resetControls)

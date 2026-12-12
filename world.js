@@ -135,7 +135,7 @@ function boat(scene) {
   const winch = wheel(hull, -0.78, 1.187, 1.06, 0.32)
   winch.rotation.y = 0.58
   winch.visible = false
-  const captain = animal(hull, 'otter', 1.13, 0, 1.53, 1.017)
+  const captain = animal(hull, 'finn', 1.13, 0, 1.53, 1.017)
   captain.root.rotation.y = -0.205
   captain.arms[0].rotation.x = -1.6
   const key = new T.PointLight('#ffb044', 6, 5)
@@ -578,7 +578,7 @@ export function makeWorld(canvas) {
   for (const x of [0.26, 1.1]) box(raft, brass, x, 0.53, 0.4, 0.071, 0.463, 0.035)
   lantern(raft, -1.34, 0.61, 0.31, 0.73)
   const ducks = [0, 1, 2].map((i) => animal(scene, 'duck', 0, -0.19, -40, 0.36 + i * 0.046))
-  const fox = animal(scene, 'fox', -0.26, 0.73, -83.7, 0.73)
+  const fox = animal(scene, 'ember', -0.26, 0.73, -83.7, 0.73)
   const gift = lantern(scene, 0.64, 1.19, -83.48, 0.81)
   const beacon = new T.PointLight('#ffde72', 0, 7)
   scene.add(beacon)
@@ -588,7 +588,7 @@ export function makeWorld(canvas) {
   for (const x of [-0.324, 0.324]) box(ticket, red, x, 0, 0.03, 0.041, 0.42, 0.02)
   ticket.rotation.z = -0.16
   stamp(ticket, 'sun', true)
-  const player = animal(ferry.hull, 'monkey', 0, 0, 3.33, 0.65)
+  const player = animal(ferry.hull, 'player', 0, 0, 3.33, 0.65)
   const tiller = wheel(camera, 0, -0.57, -1.17, 0.36)
   scene.add(camera)
   const scarf = group(scene, 0, 0.21, -66)

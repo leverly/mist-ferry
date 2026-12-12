@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cast } from './cast.js'
 import { batch, group, oval, pole, random, cord, navy, brass, ring, glow } from './art.js'
 import { irisMaterial } from './surfaces.js'
 
@@ -79,7 +80,7 @@ export function swimmingFish(scene, id) {
   body.computeVertexNormals()
   root.add(new T.Mesh(body, scales))
   const tail = group(root, 0.54, 0, 0)
-  tailFin(tail, id === 'luna')
+  tailFin(tail, id === cast.luna.model)
   const eyes = [],
     fins = []
   for (const side of [-1, 1]) {

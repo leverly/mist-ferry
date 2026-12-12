@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cast } from './cast.js'
 import { coatMaterial, whiskerCoat, irisMaterial, knit } from './surfaces.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -533,7 +534,8 @@ function face(h, kind) {
   return { eyes, lids, mouth, irises, brows }
 }
 
-export function animal(parent, kind, x, y, z, size = 1) {
+export function animal(parent, role, x, y, z, size = 1) {
+  const kind = cast[role].model
   const fur = furStyles[kind]?.coat ?? '#ffbb30'
   const coat = { monkey: monkeyCoat, otter: navy, dot: '#a33862', pip: '#3265a1', fox: '#247479', duck: fur }[
     kind
