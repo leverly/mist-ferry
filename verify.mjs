@@ -50,7 +50,7 @@ const touch = (touchPoints) =>
   cdp.send('Input.dispatchTouchEvent', { type: touchPoints.length ? 'touchStart' : 'touchEnd', touchPoints })
 const maps = []
 const ending = new Set()
-const answers = { rabbit: 1, two: 1, where: 1, duck: 2, route: 1, color: 1, lamp: 1, location: 1 }
+const answers = { rabbit: 1, two: 1, where: 1, duck: 2, route: 1, color: 1, lamp: 1, radio: tablet ? 2 : 0, location: 1, ticket: 1, cars: 1 }
 const sequences = { count: [1, 2, 0], sparks: [1, 2, 0], unlock: [2, 0, 1] }
 try {
   await page.goto('http://localhost:4173/' + (tablet ? 'dist/Mist-Ferry.html' : ''))
@@ -67,7 +67,7 @@ try {
   for (let i = 0; i < 85; i++) {
     let state = await advance(1)
     for (let k = 0; k < 180 && state.locked && !state.mapMode; k++) {
-      if (['home', 'whistle', 'express', 'runaway', 'preview'].includes(state.id)) ending.add(state.id)
+      if (['home', 'whistle', 'express', 'cars', 'runaway', 'preview'].includes(state.id)) ending.add(state.id)
       if (state.id === 'promise' && state.elapsed < 0.24) await snap('fiesta')
       state = await advance(1)
     }
@@ -75,7 +75,7 @@ try {
       maps.push(state.completed)
       await snap('map' + state.completed)
       assert.equal(await page.locator('.stop.lit').count(), state.completed)
-      assert.equal(await page.locator('#friends .lit').count(), [0, 1, 3, 4, 5, 5][state.completed])
+      assert.equal(await page.locator('#friends .lit').count(), [1, 2, 4, 5, 6, 6][state.completed])
       if (!tablet && !state.completed) await advance(50)
       else await tap('#continue')
       continue
@@ -84,6 +84,7 @@ try {
     if (id !== last) {
       console.log(id, state.calls, state.triangles)
       await snap(id)
+      if (id === 'location') assert(tablet, 'Full report should skip the location prompt')
       if (id === 'rabbit') {
         await tap('#answers button:not(.mic)', 0, '1')
         assert.equal((await advance(2)).id, id)
@@ -100,6 +101,9 @@ try {
       if (id === 'unlock') {
         await tap('#chapter', 0, 'q')
         assert.match(await page.locator('#notes').innerText(), /皮普拿星星票/)
+        assert.equal(await page.locator('#notes button').count(), 5)
+        await page.locator('[data-evidence="clue"]').click({ force: true })
+        await page.locator('#continue').focus()
         await snap('notes')
         await tap('#continue')
       }
@@ -107,7 +111,7 @@ try {
       ticks = 0
     } else if (++ticks > 4) throw Error('Stuck at ' + id)
     if (id === 'end') {
-      assert.deepEqual([...ending], ['home', 'whistle', 'express', 'runaway', 'preview'])
+      assert.deepEqual([...ending], ['home', 'whistle', 'express', 'cars', 'runaway', 'preview'])
       assert.match(await page.locator('#story').innerText(), /逆行的红车厢/)
       assert.equal(state.completed, 6)
       assert.equal(await page.locator('.stop.lit').count(), 6)

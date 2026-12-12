@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { batch, box, brass, glow, group, oval, pole, random, ring } from './art.js'
+import { batch, box, brass, glow, group, oval, pole, random, ring, reflection } from './art.js'
 import { nightSky } from './ride.js'
 
 const ink = '#182348'
@@ -60,6 +60,12 @@ export class CloudExpress {
     scene.fog = new T.FogExp2('#7467b3', 0.014)
     this.cars = ['#126e74', '#2d70b7', '#249874', '#ea243a'].map((paint, i) =>
       carriage(scene, paint, i === 0))
+    this.reflect = reflection(scene, this.cars, -0.88)
+    this.bridge = group(scene)
+    const glass = new T.MeshBasicMaterial({ color: '#7cbce6', transparent: true, opacity: 0.53 })
+    box(this.bridge, glass, 0, -2.67, 1.5, 80, 3.57, 0.05)
+    box(this.bridge, '!#b9f5ff', 0, -0.88, 1.5, 80, 0.081, 0.12)
+    box(this.bridge, brass, 0, -1.01, 1.5, 80, 0.09, 0.12)
     this.clouds = group(scene)
     for (let layer = 0; layer < 3; layer++) {
       for (let i = -16; i <= 16; i++) {
@@ -82,30 +88,39 @@ export class CloudExpress {
   draw(step, elapsed, world) {
     const { camera, scene } = this
     const title = step === 'preview'
-    const t = step === 'express' ? elapsed : step === 'runaway' ? 5 + elapsed : 9.5 + elapsed
-    const split = Math.max(t - 5, 0)
+    // Keep all three cars in the frame until the lookout answers.
+    const counting = step === 'express' || step === 'cars'
+    let t = 3
+    if (step === 'express') t = Math.min(elapsed, 3)
+    if (step === 'runaway') t += elapsed
+    if (title) t += 4.5 + elapsed
+    const split = Math.max(t - 3, 0)
     const close = T.MathUtils.smoothstep(split, 0, 4.5)
     camera.aspect = world.camera.aspect
-    const framing = Math.min(1.8, Math.max(1, 1.58 / camera.aspect))
-    camera.position.set(0, 0, (17 - 7 * close) * framing)
+    const framing = Math.max(1, 1.58 / camera.aspect)
+    camera.position.set(0, -1.66 * (1 - close), (17 - 7 * close) * framing)
     camera.fov = 40
     camera.updateProjectionMatrix()
     this.clouds.position.x = t * 0.8
-    const lead = -2.5 - t * 1.7 - split * 2.3
+    this.clouds.position.y = -2.85 * (1 - close)
+    const lead = -1.2 - t * 1.7 - split * 2.3
     this.cars.forEach((car, i) => {
       const red = i === 3
-      const x = red && split ? 1.6 + split * 2.8 : lead + i * 4.2
-      car.position.x = x - close * (1.6 + split * 2.8)
-      car.position.y = Math.sin(t * 2.1 - i * 0.8) * 0.17 + 0.36
+      const lastCar = 6.3 + split * 2.8
+      const x = red && split ? lastCar : lead + i * 4.2
+      car.position.x = x - close * lastCar
+      car.position.y = Math.sin((step === 'cars' ? t + elapsed : t) * 2.1 - i * 0.8) * 0.09 + 0.36
       if (red) {
         car.position.y += 1.28 * Math.sin(close * Math.PI) - 0.9 * close
         car.rotation.y = -0.52 * close
       }
       car.rotation.z = 0.06 * Math.cos(t * 2.1 - i * 0.8)
       for (const child of car.children) {
-        if (child.name === 'wheel') child.rotation.z = red && split ? 22 - split * 6 : t * 4.4
+        if (child.name === 'wheel') child.rotation.z = red && split ? 13.2 - split * 6 : t * 4.4
       }
     })
+    this.bridge.visible = counting || close < 0.55
+    this.reflect(this.bridge.visible)
     this.puffs.forEach((puff, i) => {
       const age = (i / this.puffs.length + t * 0.41) % 1
       const curl = Math.sin(age * 17 + t * 2)

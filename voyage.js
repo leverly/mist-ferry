@@ -3,6 +3,7 @@ import { shots } from './lesson.js'
 import { audio, articulation } from './sound.js'
 import { MoonRide } from './ride.js'
 import { CloudExpress } from './express.js'
+import { Lookout, gripWheel } from './lookout.js'
 
 const clamp = T.MathUtils.clamp,
   lerp = T.MathUtils.lerp
@@ -15,6 +16,8 @@ export const lanes = [-3.1, 3.1, -2.95, 2.63, 0]
 export class Voyage {
   constructor(world) {
     this.w = world
+    this.lookout = new Lookout(world.camera)
+    gripWheel(world.tiller)
     this.from = new T.Vector3()
     this.focus = new T.Vector3()
     this.aim = new T.Vector3()
@@ -23,6 +26,7 @@ export class Voyage {
   }
   reset() {
     this.time = 0
+    this.lookout.started = -1
     this.raft = 0
     this.lid = 0
     this.boarding = [0, 0]
@@ -45,6 +49,8 @@ export class Voyage {
     this.startLook = this.focus.clone()
     this.startFov = this.w.camera.fov
     this.w.winch.visible = !!step.crank
+    this.w.wetTicket.visible = step.id === 'ticket'
+    this.w.rabbits[1].arms[0].rotation.x = step.id === 'ticket' ? -2.36 : -0.53
     this.w.tiller.visible = !!step.drive
     this.w.scope.visible = step.part < 1
     this.w.scarf.visible = step.part === 2 && step.id !== 'shore'
@@ -77,6 +83,11 @@ export class Voyage {
     const { step, elapsed, w } = this
     const { hull, ducks, raft, rabbits, fox } = w
     let event
+    w.player.root.visible = step.id === 'title'
+    if (w.player.root.visible) {
+      w.player.root.position.x = w.camera.aspect < 1 ? 0.55 : 0.08
+      w.player.animate(this.time, 0, false, true)
+    }
     hull.position.y = 0.48 + Math.sin(this.time * 1.58) * 0.037
     if (step.id === 'pass') hull.position.z = lerp(-14, -30, ease((elapsed - 1) / 7))
     if (step.drive) event = this.steer(dt)
@@ -121,7 +132,7 @@ export class Voyage {
       rabbit.root.position.add(raft.position)
       rabbit.root.scale.setScalar((i ? 0.492 : 0.526) * (i ? Math.max(0.01, this.lid) : 1))
       const actor = i ? 'pip' : 'dot'
-      rabbit.animate(this.time + i, articulation(actor), false, step.hop || audio.actor === actor)
+      rabbit.animate(this.time + i, articulation(actor), false, step.hop || audio.actor === actor || (i && step.id === 'two'))
     })
     ducks.forEach((duck, i) => {
       const swimming = step.drive
@@ -192,6 +203,8 @@ export class Voyage {
     if (cover && portrait) {
       this.eye.set(1.13, 2.71, 7.26)
       this.aim.set(1.13, 1.48, 1.53)
+    } else if (cover) {
+      this.aim.set(-0.89, 2.15, 0)
     }
     if (!ashore.has(step.shot)) {
       for (const point of [this.eye, this.aim]) {
@@ -224,7 +237,8 @@ export class Voyage {
     }
     const event = this.updateBoat(dt)
     this.positionCamera()
-    this.w.draw(this.time)
+    this.lookout.update(this.step, this.time)
+    this.w.draw(this.time, this.step)
     return event
   }
 }

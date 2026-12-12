@@ -14,7 +14,7 @@
 <div id="mist"></div>
 <header>
 <div id="brand"><span id="badge"></span>奇妙探险记</div>
-<button id="chapter" hidden aria-label="打开任务航线图"><span id="compass"></span><div><b id="place"></b><span id="track"></span></div></button>
+<button id="chapter" hidden aria-label="打开航海日志"><span id="compass"></span><div><b id="place"></b><span id="track"></span></div></button>
 <nav>
 <button id="sound" aria-label="声音"></button>
 <button id="full" aria-label="切换全屏"></button>
@@ -26,7 +26,8 @@
 <h1>雾里的<br><b>末班船</b></h1>
 <div class="en">THE LAST FERRY</div>
 <button id="play" class="gold" disabled>正在靠岸…</button>
-<p>奇妙探险记 · 英语探索之旅</p>
+<p>你是瞭望员 · 小猴奇奇</p>
+<button id="challenge" aria-pressed="false">双语旁白 · 切换挑战</button>
 </main>
 <section id="game" hidden>
 <div id="rings" hidden></div>
@@ -36,7 +37,7 @@
 <div id="steer" hidden><button id="left" aria-label="向左">‹</button><button id="right" aria-label="向右">›</button></div>
 <div id="panel">
 <div id="dialog"><button id="repeat" aria-label="重听"></button><div><small id="speaker"></small><strong id="speech" lang="en"></strong></div></div>
-<div id="hint"></div>
+<div id="hint"></div><button id="translateLine" hidden>听中文</button>
 <div id="answers"></div>
 </div>
 </section>
@@ -49,6 +50,7 @@
     <div id="story"><strong lang="en"></strong><p></p></div>
     <div id="notes" hidden></div>
     <button id="retell" aria-label="重听故事"></button>
+    <button id="translate" hidden>听中文</button>
     <button id="continue" class="gold"></button>
   </section>
 </aside>

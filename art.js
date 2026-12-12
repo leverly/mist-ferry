@@ -27,6 +27,33 @@ export function group(parent, x = 0, y = 0, z = 0) {
   parent.add(child)
   return child
 }
+
+// Share geometry and materials with the cast. Copy their current pose beneath
+// the surface so a wave, blink or wheel turn has a matching reflection.
+export function reflection(parent, objects, surfaceY = 0) {
+  const mirror = group(parent, 0, 2 * surfaceY, 0)
+  mirror.scale.y = -1
+  const pairs = []
+  for (const object of objects) {
+    const copy = object.clone()
+    const originals = []
+    object.traverse((node) => originals.push(node))
+    let index = 0
+    copy.traverse((node) => pairs.push([originals[index++], node]))
+    mirror.add(copy)
+  }
+  mirror.visible = false
+  return (visible) => {
+    mirror.visible = visible
+    if (!visible) return
+    for (const [source, copy] of pairs) {
+      copy.position.copy(source.position)
+      copy.quaternion.copy(source.quaternion)
+      copy.scale.copy(source.scale)
+      copy.visible = source.visible && !source.isSprite
+    }
+  }
+}
 function mesh(parent, geo, color, x, y, z) {
   const obj = new T.Mesh(geo, material(color))
   obj.position.set(x, y, z)
@@ -207,7 +234,10 @@ function cap(h) {
   batch(hat)
 }
 const pupil = new T.MeshStandardMaterial({ color: '#150e19', roughness: 0.24 })
+export const monkeyFur = '#8b432b'
+export const monkeyCoat = '#108f91'
 const furStyles = {
+  monkey: { coat: monkeyFur, chest: '#ffcf98', eyes: '#bd6d23', width: 0.97 },
   otter: { coat: '#a7512a', chest: '#ffdfac', eyes: '#4eaca8', width: 1.015 },
   fox: { coat: '#dc491c', chest: '#fff0cc', eyes: '#98b948', width: 0.94 },
   dot: { coat: '#e2ac87', chest: '#fff6e2', eyes: '#7291be', width: 0.901 },
@@ -246,7 +276,9 @@ function sculptHead(head, kind) {
         : kind === 'dot'
           ? 0.49 * Math.exp((-ax * ax) / 0.044)
           : 0
-    const mask = -0.24 + stripe + 0.14 * Math.exp((-ax * ax) / 0.059) + blaze
+    const mask = kind === 'monkey'
+      ? 0.58 - 2.5 * (ax - 0.32) ** 2
+      : -0.24 + stripe + 0.14 * Math.exp((-ax * ax) / 0.059) + blaze
     col.lerp(chest, (1 - smooth(y, mask - 0.073, mask + 0.045)) * face)
     col.lerp(dark, socket * 0.67 * face)
     col.multiplyScalar(1 - 0.3 * smooth(-py, 0.51, 1))
@@ -297,6 +329,12 @@ function makeEar(head, kind, s, fur) {
     const inner = pole(e, '#ffae84', 0, 0.37, 0.14, 0.261, 0.663, 0.018, 24)
     inner.rotation.x = -0.236
     inner.scale.z = 0.45
+  } else if (kind === 'monkey') {
+    e.position.set(s * 0.94, 0.015, -0.045)
+    oval(e, fur, 0, 0, 0, 0.447, 0.456, 0.2)
+    oval(e, '#ffbc83', 0, 0, 0.098, 0.343, 0.35, 0.146)
+    oval(e, '#d87556', 0, 0, 0.181, 0.229, 0.237, 0.08)
+    oval(e, '#ffb384', -s * 0.085, -0.094, 0.216, 0.119)
   } else if (kind === 'otter') {
     oval(e, fur, 0, 0.045, 0, 0.267, 0.259, 0.175)
     oval(e, '#58261f', 0, 0.06, 0.118, 0.177, 0.169, 0.073)
@@ -378,6 +416,11 @@ function face(h, kind) {
         )
       }
     }
+    if (kind === 'monkey') {
+      oval(detailing, '#f99470', s * 0.609, -0.186, 0.69, 0.109, 0.059, 0.03).rotation.y = s * 0.6
+      oval(detailing, '#74341d', s * 0.059, -0.145, 0.975, 0.03, 0.041, 0.018).rotation.z = s * 0.42
+      continue
+    }
     const cheek = oval(detailing, style.chest, s * 0.235, -0.239, 0.837, 0.271, 0.164, 0.152)
     cheek.rotation.y = s * 0.28
     cheek.rotation.z = -s * 0.14
@@ -424,7 +467,17 @@ function face(h, kind) {
   const p = nose.geometry.attributes.position
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 + p.getY(i) * 0.36))
   nose.geometry.computeVertexNormals()
-  oval(h, '!#ffdfbd', -0.034, -0.061, 1.055, 0.044, 0.012, 0.007)
+  if (kind === 'monkey') {
+    nose.visible = false
+    mouth.position.z = 0.955
+    const hat = group(detailing, 0, 0.624, -0.07)
+    hat.rotation.z = -0.14
+    oval(hat, monkeyCoat, 0, 0.019, 0, 0.811, 0.464, 0.771)
+    oval(hat, '#0c6068', 0, -0.054, 0.443, 0.843, 0.083, 0.55)
+    oval(hat, brass, 0, 0.477, 0, 0.105, 0.066, 0.105)
+    ring(hat, brass, 0, 0.157, 0.731, 0.134, 0.022)
+    box(hat, '#ffdc64', 0, 0.16, 0.76, 0.105, 0.105, 0.044).rotation.z = Math.PI / 4
+  } else oval(h, '!#ffdfbd', -0.034, -0.061, 1.055, 0.044, 0.012, 0.007)
   if (kind === 'dot') {
     const bow = group(detailing, -0.608, 0.645, 0.385)
     for (const s of [-1, 1])
@@ -462,7 +515,7 @@ function face(h, kind) {
 
 export function animal(parent, kind, x, y, z, size = 1) {
   const fur = furStyles[kind]?.coat ?? '#ffbb30'
-  const coat = { otter: navy, dot: '#a33862', pip: '#3265a1', fox: '#247479', duck: fur }[kind]
+  const coat = { monkey: monkeyCoat, otter: navy, dot: '#a33862', pip: '#3265a1', fox: '#247479', duck: fur }[kind]
   const root = group(parent, x, y, z)
   root.scale.setScalar(size)
   const body = group(root)
@@ -506,6 +559,9 @@ export function animal(parent, kind, x, y, z, size = 1) {
     for (const s of [-1, 1]) ears.push(makeEar(head, kind, s, fur))
     if (kind === 'otter') {
       cap(head)
+      const patch = box(arms[1], '#ba7544', 0.153, -0.212, 0.094, 0.083, 0.223, 0.168, 0.039)
+      patch.rotation.y = -0.5
+      for (const y of [-0.28, -0.22, -0.16]) box(arms[1], cream, 0.164, y, 0.184, 0.039, 0.012, 0.02)
       for (const s of [-1, 1]) {
         const lapel = box(body, '#21486b', s * 0.331, 0.881, 0.492, 0.254, 0.66, 0.118, 0.055)
         lapel.rotation.z = -s * 0.46
@@ -517,7 +573,18 @@ export function animal(parent, kind, x, y, z, size = 1) {
       tuft(tail, fur, 0, 0, 0, 1.52, 0.78, -0.08, 0.433)
       tuft(tail, cream, 0.964, 0.487, -0.069, 0.38, 0.87, 0, 0.286)
     }
-    const scarf = { dot: '#f8bc46', pip: '#69ccb8', otter: '#c53321', fox: '#cb1337' }[kind]
+    if (kind === 'monkey') {
+      tail = group(body, -0.36, 0.29, -0.37)
+      cord(tail, fur, [[0,0,0], [-0.71,0.16,0], [-0.99,0.65,0], [-0.77,0.91,0], [-0.55,0.78,0]], 0.096)
+      oval(tail, '#ed9e64', -0.55, 0.78, 0, 0.105)
+    }
+    if (kind === 'dot') {
+      const journal = group(arms[0], 0.05, -0.49, 0.21)
+      box(journal, '#225967', 0, 0, 0, 0.44, 0.54, 0.12, 0.04)
+      box(journal, brass, -0.14, 0, 0.064, 0.04, 0.54, 0.02)
+      ring(journal, cream, 0.04, 0.07, 0.067, 0.091, 0.015)
+    }
+    const scarf = { monkey: '#ffaf21', dot: '#f8bc46', pip: '#69ccb8', otter: '#c53321', fox: '#cb1337' }[kind]
     neckwear = group(body)
     oval(neckwear, scarf, 0, 1.307, 0, 0.758, 0.197, 0.674)
     box(neckwear, scarf, 0.27, 1, 0.563, 0.225, 0.7, 0.119, 0.05).rotation.z = 0.3

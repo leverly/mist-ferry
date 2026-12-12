@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { group, oval, box, ring, pole, glow, batch, random, brass } from './art.js'
 import { wheel, pine, house } from './world.js'
+import { gripWheel } from './lookout.js'
 
 const gates = [
   { distance: 66, x: -3.6 },
@@ -111,6 +112,23 @@ function river(scene) {
   return material.uniforms.time
 }
 
+function twinBridges(scene, distance) {
+  const span = group(scene, center(distance), 0, -distance)
+  for (const side of [-1, 1]) {
+    const deck = group(span, side * 3.6, 0, 0)
+    box(deck, '#964044', 0, 5.45, 0, 7.2, 0.59, 2.2)
+    for (const y of [5.25, 6.4]) box(deck, brass, 0, y, 1.1, 7.2, 0.1, 0.11)
+    for (let i = -3; i <= 3; i++) {
+      pole(deck, '#be5242', i, 6.06, 1.05, 0.077, 0.72)
+      oval(deck, '!#ffefac', i, 6.54, 1.05, 0.106)
+    }
+    pole(deck, '#5e4051', side * 3.48, 2.7, 0, 0.46, 5.5)
+  }
+  pole(span, '#784155', 0, 2.73, 0, 0.28, 5.4)
+  batch(span)
+  return span
+}
+
 function lightRing(scene, gate) {
   const hoop = group(scene, center(gate.distance) + gate.x, 1.8, -gate.distance)
   hoop.rotation.y = -slope(gate.distance)
@@ -168,8 +186,10 @@ export class MoonRide {
     nightSky(this.scene, this.camera, '#fca97e')
     this.waterTime = river(this.scene)
     this.hoops = gates.map((gate) => lightRing(this.scene, gate))
+    this.bridges = twinBridges(this.scene, gates[0].distance)
     this.streaks = spray(this.camera)
-    this.helm = wheel(this.camera, 0, -0.8, -1.18, 0.35)
+    this.helm = wheel(this.camera, 0, -0.76, -1.18, 0.48)
+    gripWheel(this.helm)
   }
   reset() {
     this.distance = 0
@@ -193,6 +213,7 @@ export class MoonRide {
     const advance = speed * dt
     this.distance += advance
     const d = this.distance
+    this.bridges.visible = d < gates[0].distance - 0.65
     const gate = gates[this.next]
     let event
     if (gate && d >= gate.distance) {

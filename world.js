@@ -16,6 +16,7 @@ import {
   batch,
   random,
   shadow,
+  reflection,
 } from './art.js'
 
 const wood = '#955039',
@@ -182,11 +183,12 @@ function atmosphere(scene) {
   const sea = new T.Mesh(
     new T.PlaneGeometry(250, 230),
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      transparent: true,
+      uniforms: { time: { value: 0 }, mirror: { value: false }, reach: { value: 0 } },
       vertexShader: `varying vec3 pos;
     void main(){pos=(modelMatrix*vec4(position,1.)).xyz;
     gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-      fragmentShader: `uniform float time;varying vec3 pos;
+      fragmentShader: `uniform float time; uniform bool mirror; uniform float reach; varying vec3 pos;
     void main(){
       vec3 v=normalize(pos-cameraPosition);
       float z=pos.z*8.+time;
@@ -194,10 +196,12 @@ function atmosphere(scene) {
       float wave=sin(z+sin(x*2.+time))+sin(z*1.92-x*1.3+time)*.5+sin(z*.34+x*.68)*.42;
       float shine=pow(max(0.,1.-abs(v.x+.35+wave*.056)),9.);
       vec3 water=mix(vec3(.03,.17,.22),vec3(.22,.35,.5),smoothstep(-.45,.01,v.y+wave*.046));
+      water=mix(water,vec3(.022,.46,.44),reach*(.44+.1*wave));
       water+=vec3(1.,.37,.15)*shine*(.38+.63*smoothstep(.54,1.55,wave));
       water+=vec3(.11,.21,.23)*smoothstep(1.36,1.83,wave);
       water=mix(water,vec3(.72,.5,.5),smoothstep(15.,68.,length(pos-cameraPosition)));
-      gl_FragColor=vec4(water,1.);
+      float ripple = .44+.09*wave;
+      gl_FragColor=vec4(water,mirror ? ripple : 1.);
       #include <colorspace_fragment>
     }`,
     }),
@@ -205,6 +209,10 @@ function atmosphere(scene) {
   sea.rotation.x = -Math.PI / 2
   sea.position.z = -55
   scene.add(sea)
+  const deepWater = new T.Mesh(sea.geometry, new T.MeshBasicMaterial({ color: '#226276', fog: false }))
+  deepWater.rotation.x = -Math.PI / 2
+  deepWater.position.set(0, -3, -55)
+  scene.add(deepWater)
   const pts = [],
     colors = []
   for (let i = 0; i < 2200; i++) {
@@ -227,9 +235,12 @@ function atmosphere(scene) {
     }),
   )
   scene.add(flies)
-  return (t, camera) => {
+  return (t, camera, part, mirror) => {
     sky.position.copy(camera.position)
+    deepWater.visible = mirror
     sea.material.uniforms.time.value = t
+    sea.material.uniforms.mirror.value = mirror
+    sea.material.uniforms.reach.value = part === 2 ? 1 : 0
     flies.position.set(0.31 * Math.cos(t * 0.7), 0.17 * Math.sin(t), 0)
   }
 }
@@ -413,7 +424,17 @@ export function makeWorld(canvas) {
   box(raft, wood, 0, 0.122, 0, 3.25, 0.3, 1.58, 0.116)
   box(raft, lightWood, 0, 0.26, 0, 3.3, 0.088, 1.61)
   const rabbits = [animal(scene, 'dot', 0, 0, 0, 0.526), animal(scene, 'pip', 0, 0, 0, 0.492)]
+  const reflectRabbits = reflection(scene, rabbits.map((rabbit) => rabbit.root))
   const caseLid = group(raft, 0.68, 0.74, -0.37)
+  const wetTicket = group(rabbits[1].arms[0], 0.085, -0.83, -0.16)
+  box(wetTicket, '#e2ca8e', 0, 0, 0, 0.78, 0.44, 0.04, 0.018)
+  stamp(wetTicket, 'star', true)
+  wetTicket.children[1].material.opacity = 0.23
+  for (const x of [-0.24, -0.11, 0.17]) {
+    oval(wetTicket, '#acb2a1', x, 0.08 * Math.sin(13 * x), 0.024, 0.096, 0.119, 0.007)
+  }
+  wetTicket.rotation.set(2.36, -0.29, 0.08)
+  wetTicket.visible = false
   box(raft, '#76432b', 0.68, 0.53, 0, 1.25, 0.47, 0.78, 0.08)
   box(caseLid, lightWood, 0, 0.07, 0.37, 1.26, 0.16, 0.79, 0.072)
   for (const x of [0.26, 1.1]) box(raft, brass, x, 0.53, 0.4, 0.071, 0.463, 0.035)
@@ -429,7 +450,8 @@ export function makeWorld(canvas) {
   for (const x of [-0.324, 0.324]) box(ticket, red, x, 0, 0.03, 0.041, 0.42, 0.02)
   ticket.rotation.z = -0.16
   stamp(ticket, 'sun', true)
-  const tiller = wheel(camera, 0, -0.58, -1.17, 0.265)
+  const player = animal(ferry.hull, 'monkey', 0, 0, 3.33, 0.65)
+  const tiller = wheel(camera, 0, -0.57, -1.17, 0.36)
   scene.add(camera)
   const scarf = group(scene, 0, 0.21, -66)
   box(scarf, red, 0, 0, 0, 1.73, 0.129, 0.48, 0.064).rotation.y = 0.49
@@ -462,8 +484,10 @@ export function makeWorld(canvas) {
     oval(fiesta, i % 2 ? '!#ffbb53' : '!#ffff98', x, y, z, 0.127, 0.19, 0.127, true)
     glow(fiesta, x, y, z + 0.06, 2.33)
   }
-  function draw(t) {
-    sky(t, camera)
+  function draw(t, step) {
+    const mirror = step.shot === 'mirror'
+    reflectRabbits(mirror)
+    sky(t, camera, step.part, mirror)
     ferry.lamp.rotation.z = 0.07 * Math.sin(t * 2)
     renderer.render(scene, camera)
   }
@@ -484,6 +508,7 @@ export function makeWorld(canvas) {
     raft,
     rabbits,
     caseLid,
+    wetTicket,
     ducks,
     fox,
     gift,
@@ -495,5 +520,6 @@ export function makeWorld(canvas) {
     beacon,
     ticket,
     tiller,
+    player,
   }
 }

@@ -253,6 +253,13 @@ h1 b {
   text-shadow: 0 2px 6px #201a2a;
   margin: 2.2vh 0 0;
 }
+#challenge {
+  margin-top: 1.4vh;
+  font-size: clamp(14px, 2vh, 18px);
+}
+#translateLine {
+  margin-top: 6px;
+}
 #game {
   pointer-events: none;
 }
@@ -594,7 +601,7 @@ h2 {
 }
 #friends {
   display: flex;
-  gap: clamp(12px, 4.3vw, 45px);
+  gap: clamp(5px, 3vw, 40px);
   justify-content: center;
   margin: 2vh auto 1.4vh;
 }
@@ -644,8 +651,37 @@ h2 {
   width: fit-content;
   text-align: left;
 }
-#notes p {
-  margin: 0.35em 0;
+#notes:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+#atlas #notes button {
+  background: #ffedc6;
+  color: #62381f;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px 3px 12px 4px;
+  font-size: clamp(14px, 1.9vh, 16px);
+  touch-action: pan-y;
+}
+#notes button span {
+  flex: 1;
+}
+#atlas:has(#notes:not([hidden])) #riverMap {
+  height: clamp(112px, 17vh, 168px);
+}
+#atlas:has(#notes:not([hidden])) #friends {
+  margin: 1vh auto;
+}
+#atlas #notes button:hover,
+#atlas #notes button:focus {
+  background: #ffcf6b;
+}
+@media (max-width: 720px) {
+  #notes:not([hidden]) {
+    grid-template-columns: 1fr;
+  }
 }
 #atlas button {
   vertical-align: middle;

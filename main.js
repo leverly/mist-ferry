@@ -68,15 +68,36 @@ $('repeat').onclick = () => {
 }
 const narratorZh = new Map()
 for (const mission of missions) narratorZh.set(mission.story, mission.zh)
-narratorZh.set(calls.ending, '安珀救了小鸭，你守住了她的灯。大家一起点亮了整座山谷。')
-narratorZh.set('Next time… Who’s driving the red car?', '下一集……谁在驾驶那节红车厢？')
+for (const step of stages) {
+  if (step.speaker === 'narrator') narratorZh.set(step.line, step.hint)
+}
+let challenge = false
+$('challenge').onclick = () => {
+  challenge = !challenge
+  $('challenge').setAttribute('aria-pressed', challenge)
+  $('challenge').textContent = challenge ? '英语挑战 · 中文按需听' : '双语旁白 · 切换挑战'
+}
+$('translate').onclick = $('translateLine').onclick = () => {
+  if (audio.muted) $('sound').click()
+  const text = mapMode ? missions[completed].zh : narratorZh.get(spoken)
+  if (!text) return
+  const duration = readingTime('narratorZh', text) + 1
+  if (mapMode) {
+    mapTime = duration
+    $('story').querySelector('p').hidden = false
+  } else {
+    deadline = Math.max(deadline, voyage.elapsed + duration)
+    hint(text)
+  }
+  speak(text, 'narratorZh')
+}
 function speakRole(text, role) {
-  const zh = narratorZh.get(text)
+  const zh = !challenge && narratorZh.get(text)
   if (role === 'narrator' && zh) speakSeq([[text, role], [zh, 'narratorZh']])
   else speak(text, role)
 }
 function speechTime(role, text) {
-  const zh = narratorZh.get(text)
+  const zh = !challenge && narratorZh.get(text)
   return readingTime(role, text) + (role === 'narrator' && zh ? readingTime('narratorZh', zh) : 0)
 }
 function replay() {
@@ -114,6 +135,8 @@ function marker(data, fn) {
   $('targets').append(node)
   btn.onclick = () => {
     if (locked || paused || btn.disabled) return
+    const rect = btn.getBoundingClientRect()
+    voyage.lookout.reach((rect.x * 2 + rect.width) / innerWidth - 1, 1 - (rect.y * 2 + rect.height) / innerHeight, voyage.time)
     fn(node)
   }
   pins.push({ node, point: new T.Vector3(x, y, z), anchor: voyage.step.crank ? world.winch : null })
@@ -136,13 +159,14 @@ function answer(words, oral) {
   resetMic()
   if (step.accept.test(words)) {
     chime()
-    hint(oral ? '船长听到你说 “' + words + '”' : '一起说一遍')
+    hint(oral ? '奇奇说 “' + words + '”' : '和奇奇一起说')
     if (!oral) line(words, 'player')
     else {
       $('speech').textContent = words
       $('speaker').textContent = cast.player
     }
-    later(oral ? 1.35 : Math.max(1.6, speechTime(actor, spoken)), next)
+    const complete = step.detail?.test(words)
+    later(oral ? 1.35 : Math.max(1.6, speechTime(actor, spoken)), complete ? () => enter(index + 2) : next)
   } else {
     wrongCount++
     showPhrases()
@@ -181,8 +205,8 @@ function respond(step) {
       )
     }
   }
-  const radio = audio.voice && step.part === 4
-  if (radio) {
+  const hideChoices = audio.voice && (step.part === 4 || step.independent || challenge)
+  if (hideChoices) {
     const prompt = document.createElement('button')
     prompt.id = 'prompt'
     prompt.className = 'prompt'
@@ -192,7 +216,7 @@ function respond(step) {
   }
   for (const phrase of step.say) {
     const btn = document.createElement('button')
-    btn.hidden = radio
+    btn.hidden = hideChoices
     btn.textContent = phrase
     $('answers').append(btn)
     btn.onclick = () => answer(phrase, false)
@@ -217,6 +241,7 @@ function sequence(step) {
         return
       }
       btn.disabled = true
+      voyage.lookout.reach((voyage.progress - 1) * 0.32, -0.02, voyage.time)
       if (step.id === 'count') world.tickets[symbols.indexOf(key)].visible = false
       if (colors) voyage.flash = 1
       line(calls[step.id][voyage.progress])
@@ -256,7 +281,7 @@ function pinsForStep(step) {
         if (total === 3) node.remove()
       } else {
         chime()
-        next()
+        later(0.49, next)
       }
     })
   for (const [x, y, z, retry] of step.wrong || [])
@@ -281,6 +306,8 @@ function openMap(mode) {
   $('chapter').hidden = true
   $('pause').hidden = mode === 'end'
   chart(Math.min(completed, 5), completed, mode === 'review')
+  $('translate').hidden = !challenge || mode !== 'intro'
+  $('story').querySelector('p').hidden = !$('translate').hidden
   if (mode === 'intro') narrate()
   if (mode === 'end') {
     $('goal').textContent = '六站全亮，平安返航！'
@@ -301,6 +328,14 @@ function closeMap() {
   else replay()
 }
 $('chapter').onclick = () => openMap('review')
+$('notes').onclick = (event) => {
+  const button = event.target.closest('[data-evidence]')
+  if (!button || paused) return
+  const step = stages.find((step) => step.id === button.dataset.evidence)
+  if (audio.muted) $('sound').click()
+  if (voyage.step.id === 'glide') startMusic()
+  speak(step.line, step.speaker)
+}
 $('continue').onclick = closeMap
 $('retell').onclick = () => {
   if (audio.muted) $('sound').click()
@@ -358,9 +393,10 @@ function enter(i, introduce = true) {
   if (step.id === 'preview') [440, 554, 659, 988].forEach((hz, i) => tone(hz, 2.4, 0.09, i * 0.17))
   progress(step.part, completed)
   if (riding) $('place').textContent = '极速返航 · 月牙港'
-  if (step.id === 'home' || step.teaser) $('place').textContent = '月牙港 · 航线图'
+  if (step.id === 'home' || step.teaser) $('place').textContent = '月牙港 · 航海日志'
   line(step.line)
-  hint(step.hint)
+  $('translateLine').hidden = !challenge || step.speaker !== 'narrator'
+  hint($('translateLine').hidden ? step.hint : '')
   if (step.id === 'home') hint(step.hint + '　·　光环 ' + voyage.ride.score + ' / 4')
   if (step.say) respond(step)
   if (step.sequence) sequence(step)
@@ -406,7 +442,7 @@ function pause() {
   resetMic()
   $('overlay').hidden = false
   $('heading').textContent = '航行暂停'
-  $('message').textContent = '拖动画面看四周，点发光圆圈探索。点击左上角航线图回顾线索。'
+  $('message').textContent = '拖动画面看四周，点发光圆圈探索。点击左上角航海日志重听线索。'
 }
 function resume() {
   if (!paused || voyage.step.id === 'end') return
@@ -453,6 +489,7 @@ $('lake').onpointermove = (e) => {
 $('lake').onlostpointercapture = () => (drag = null)
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return
+  if (e.target.matches('#challenge, #translate, #translateLine, [data-evidence]') && ['Enter', 'Space'].includes(e.code)) return
   if (e.code === 'Escape') return paused ? resume() : mapMode === 'review' ? closeMap() : pause()
   if (!paused && mapMode) {
     if (['Enter', 'Space'].includes(e.code)) {

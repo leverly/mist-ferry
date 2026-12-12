@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from kokoro_onnx import Kokoro
+from misaki.zh import ZHG2P
 import numpy as np
 
 
@@ -26,9 +27,13 @@ lines = json.loads(subprocess.check_output(["node", "voice-lines.mjs"]))
 cache = folder / "clips"
 cache.mkdir(exist_ok=True)
 bank = {}
+mandarin = ZHG2P()
 for actor, text in lines:
     voice, speed = voices[actor]
     phrase = text.replace("’","'").replace("…","... ")
+    chinese = actor == "narratorZh"
+    if chinese:
+        phrase, _ = mandarin(phrase)
     if phrase.endswith("!"):
         speed += .035
     if "dropped" in phrase or "Five more" in phrase:
@@ -37,7 +42,8 @@ for actor, text in lines:
     clip = cache / (hashed + ".mp3")
     if not clip.exists():
         samples, rate = model.create(phrase, voice=voice, speed=speed,
-                                     lang="cmn" if voice.startswith("z") else ("en-gb" if voice.startswith("b") else "en-us"))
+                                     is_phonemes=chinese,
+                                     lang="en-gb" if voice.startswith("b") else "en-us")
         assert np.isfinite(samples).all() and np.max(abs(samples)) > .01
         subprocess.run(["ffmpeg","-loglevel","error","-f","f32le","-ar",str(rate),"-ac","1",
                         "-i","pipe:0","-af","highpass=f=75,loudnorm=I=-17:TP=-2:LRA=9",
