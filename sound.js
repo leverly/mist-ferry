@@ -140,6 +140,50 @@ export async function speak(line, speaker = 'finn') {
     done()
   }
 }
+export async function speakSeq(items) {
+  stopVoice()
+  if (audio.muted || !context) return
+  const token = speechToken
+  for (const [line, speaker] of items) {
+    if (token !== speechToken) return
+    const clip = voices[speaker]?.[line]
+    if (!clip) continue
+    try {
+      if (!buffers.has(clip)) {
+        const bytes = Uint8Array.from(atob(clip), (c) => c.charCodeAt(0))
+        buffers.set(clip, await context.decodeAudioData(bytes.buffer))
+      }
+      if (token !== speechToken) return
+      audio.talking = true
+      audio.actor = speaker
+      await new Promise((resolve) => {
+        let settled = false
+        const iv = setInterval(() => {
+          if (token !== speechToken) finish()
+        }, 120)
+        function finish() {
+          if (settled) return
+          settled = true
+          clearInterval(iv)
+          resolve()
+        }
+        voiceSource = context.createBufferSource()
+        voiceSource.buffer = buffers.get(clip)
+        voiceSource.connect(meter)
+        voiceSource.onended = finish
+        voiceSource.start()
+      })
+    } catch {
+      // skip missing or undecodable clips
+    }
+    if (token !== speechToken) return
+  }
+  if (token === speechToken) {
+    audio.talking = false
+    audio.actor = null
+    voiceSource = null
+  }
+}
 export function listen(result, failed) {
   stopVoice()
   const token = speechToken

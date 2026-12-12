@@ -20,6 +20,7 @@ voices = {
     "duck": ("bf_alice", .92),
     "ember": ("af_heart", .93),
     "player": ("af_sky", .88),
+    "narratorZh": ("zf_xiaoxiao", .95),
 }
 lines = json.loads(subprocess.check_output(["node", "voice-lines.mjs"]))
 cache = folder / "clips"
@@ -36,7 +37,7 @@ for actor, text in lines:
     clip = cache / (hashed + ".mp3")
     if not clip.exists():
         samples, rate = model.create(phrase, voice=voice, speed=speed,
-                                     lang="en-gb" if voice.startswith("b") else "en-us")
+                                     lang="cmn" if voice.startswith("z") else ("en-gb" if voice.startswith("b") else "en-us"))
         assert np.isfinite(samples).all() and np.max(abs(samples)) > .01
         subprocess.run(["ffmpeg","-loglevel","error","-f","f32le","-ar",str(rate),"-ac","1",
                         "-i","pipe:0","-af","highpass=f=75,loudnorm=I=-17:TP=-2:LRA=9",

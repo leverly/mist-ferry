@@ -169,7 +169,7 @@ export class Voyage {
     w.ticket.visible = step.id === 'last' && returned
     w.scene.fog.density = lerp(
       w.scene.fog.density,
-      step.shot === 'rescue' ? 0.094 : step.part === 5 ? 0.021 : 0.038,
+      step.shot === 'rescue' ? 0.094 : step.part === 5 ? 0.018 : 0.032,
       1 - Math.exp(-dt),
     )
     w.captain.animate(

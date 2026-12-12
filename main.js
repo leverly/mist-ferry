@@ -12,6 +12,7 @@ import {
   stopVoice,
   mute,
   speak,
+  speakSeq,
   listen,
   tone,
   chime,
@@ -65,16 +66,29 @@ $('repeat').onclick = () => {
   else replay()
   resetMic()
 }
+const narratorZh = new Map()
+for (const mission of missions) narratorZh.set(mission.story, mission.zh)
+narratorZh.set(calls.ending, '安珀救了小鸭，你守住了她的灯。大家一起点亮了整座山谷。')
+narratorZh.set('Next time… Who’s driving the red car?', '下一集……谁在驾驶那节红车厢？')
+function speakRole(text, role) {
+  const zh = narratorZh.get(text)
+  if (role === 'narrator' && zh) speakSeq([[text, role], [zh, 'narratorZh']])
+  else speak(text, role)
+}
+function speechTime(role, text) {
+  const zh = narratorZh.get(text)
+  return readingTime(role, text) + (role === 'narrator' && zh ? readingTime('narratorZh', zh) : 0)
+}
 function replay() {
-  if (locked && action === next) deadline = Math.max(deadline, voyage.elapsed + readingTime(actor, spoken))
-  speak(spoken, actor)
+  if (locked && action === next) deadline = Math.max(deadline, voyage.elapsed + speechTime(actor, spoken))
+  speakRole(spoken, actor)
 }
 function line(text, role = voyage.step.speaker) {
   spoken = text
   actor = role
   $('speaker').textContent = cast[role]
   $('speech').textContent = text
-  speak(text, role)
+  speakRole(text, role)
 }
 function hint(text) {
   $('hint').textContent = text
@@ -128,7 +142,7 @@ function answer(words, oral) {
       $('speech').textContent = words
       $('speaker').textContent = cast.player
     }
-    later(oral ? 1.35 : Math.max(1.6, readingTime(actor, spoken)), next)
+    later(oral ? 1.35 : Math.max(1.6, speechTime(actor, spoken)), next)
   } else {
     wrongCount++
     showPhrases()
@@ -209,7 +223,7 @@ function sequence(step) {
       voyage.progress++
       tone(440 + 110 * voyage.progress)
       hint(step.hint + '　' + voyage.progress + ' / 3')
-      later(readingTime(actor, spoken), voyage.progress === step.sequence.length ? next : () => {})
+      later(speechTime(actor, spoken), voyage.progress === step.sequence.length ? next : () => {})
     }
   }
 }
@@ -254,8 +268,8 @@ function pinsForStep(step) {
 }
 function narrate() {
   const { story } = missions[completed]
-  mapTime = readingTime('narrator', story) + 1
-  speak(story, 'narrator')
+  mapTime = speechTime('narrator', story) + 1
+  speakRole(story, 'narrator')
 }
 function openMap(mode) {
   mapMode = mode
@@ -356,7 +370,7 @@ function enter(i, introduce = true) {
     for (const delay of [4.6, 4.91, 5.36]) tone(816, 0.24, 0.14, delay, 357)
   }
   if (step.id === 'festival') for (let i = 0; i < 8; i++) tone(294 * 2 ** (i / 5), 2.5, 0.11, i * 0.34)
-  if (step.auto) later(Math.max(step.auto, readingTime(actor, spoken)), next)
+  if (step.auto) later(Math.max(step.auto, speechTime(actor, spoken)), next)
   else later(Math.max(1.23, voyage.duration), () => {})
 }
 function next() {

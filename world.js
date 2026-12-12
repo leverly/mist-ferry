@@ -168,9 +168,9 @@ function atmosphere(scene) {
     void main(){
       vec3 p=normalize(ray);
       float h=max(0.,p.y);
-      vec3 sky=mix(vec3(1.,.54,.29),vec3(.42,.28,.5),smoothstep(-.04,.26,h));
-      sky=mix(sky,vec3(.028,.082,.25),smoothstep(.14,.55,h));
-      sky=mix(sky,vec3(.006,.019,.094),smoothstep(.48,.95,h));
+      vec3 sky=mix(vec3(1.,.54,.29),vec3(.62,.42,.62),smoothstep(-.04,.26,h));
+      sky=mix(sky,vec3(.13,.24,.48),smoothstep(.14,.55,h));
+      sky=mix(sky,vec3(.05,.1,.24),smoothstep(.48,.95,h));
       float m=length(p-normalize(vec3(-.39,.284,-1.)));
       sky+=vec3(1.,.53,.19)*(.08/(m+.03)+1.6*(1.-smoothstep(.069,.071,m)));
       gl_FragColor=vec4(sky,1.);
@@ -193,10 +193,10 @@ function atmosphere(scene) {
       float x=pos.x;
       float wave=sin(z+sin(x*2.+time))+sin(z*1.92-x*1.3+time)*.5+sin(z*.34+x*.68)*.42;
       float shine=pow(max(0.,1.-abs(v.x+.35+wave*.056)),9.);
-      vec3 water=mix(vec3(.008,.107,.145),vec3(.145,.235,.38),smoothstep(-.45,.01,v.y+wave*.046));
+      vec3 water=mix(vec3(.03,.17,.22),vec3(.22,.35,.5),smoothstep(-.45,.01,v.y+wave*.046));
       water+=vec3(1.,.37,.15)*shine*(.38+.63*smoothstep(.54,1.55,wave));
       water+=vec3(.11,.21,.23)*smoothstep(1.36,1.83,wave);
-      water=mix(water,vec3(.66,.42,.43),smoothstep(15.,68.,length(pos-cameraPosition)));
+      water=mix(water,vec3(.72,.5,.5),smoothstep(15.,68.,length(pos-cameraPosition)));
       gl_FragColor=vec4(water,1.);
       #include <colorspace_fragment>
     }`,
@@ -241,7 +241,7 @@ export function pine(parent, x, y, z, s) {
   for (let i = 0; i < 3; i++)
     pole(
       tree,
-      ['#113244', '#155052', '#217266'][i],
+      ['#1d5164', '#237068', '#2f9478'][i],
       0,
       1.02 + 0.59 * i,
       0,
@@ -273,14 +273,14 @@ function river(scene) {
       for (let i = 0; i < 8; i++) {
         const z = -i * 3
         const edge = 11 + random() * 3
-        oval(bank, '#254552', s * (32 + random() * 16), 0, z, 14, 6 + random() * 18, 14, true)
-        oval(bank, '#256059', s * (edge + 4), -0.47, z, 7, 1.8, 5, true)
+        oval(bank, '#37626f', s * (32 + random() * 16), 0, z, 14, 6 + random() * 18, 14, true)
+        oval(bank, '#2f7a6a', s * (edge + 4), -0.47, z, 7, 1.8, 5, true)
         pine(bank, s * (edge + random() * 5), 1, z, 0.86 + random() * 2.72)
         if (i % 4 === 0) house(bank, s * (edge - 0.7), 1, z, 1 + random() * 0.5)
         for (let k = 0; k < 5; k++) {
           oval(
             bank,
-            '#385363',
+            '#4a6b7d',
             s * (edge - 2 - random() * 1.6),
             0,
             z + random(),
@@ -326,7 +326,7 @@ function bridge(scene) {
 
 function island(scene) {
   const land = group(scene, 0, 0, -82)
-  oval(land, '#406858', 0, -0.96, 0, 10, 1.73, 9, true)
+  oval(land, '#4f8267', 0, -0.96, 0, 10, 1.73, 9, true)
   const tree = group(land, 0, 0.55, 0)
   pole(tree, wood, 0, 2, 0, 0.95, 4.9, 0.59)
   for (let i = 0; i < 9; i++) {
@@ -396,9 +396,9 @@ export function makeWorld(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(49, 1, 0.08, 67)
-  scene.fog = new T.FogExp2('#c49eac', 0.038)
-  scene.add(new T.HemisphereLight('#ffefe4', '#907fa7', 1.65))
-  const sun = new T.DirectionalLight('#ffdaa3', 2.06)
+  scene.fog = new T.FogExp2('#ddb9c0', 0.032)
+  scene.add(new T.HemisphereLight('#fff3e8', '#b3a4c9', 2.05))
+  const sun = new T.DirectionalLight('#ffdaa3', 2.5)
   sun.position.set(-4, 7, 4)
   scene.add(sun)
   const rim = new T.DirectionalLight('#ffb060', 3.1)
@@ -449,7 +449,7 @@ export function makeWorld(canvas) {
   const village = group(scene, 0, 0, -117)
   for (let i = -4; i <= 4; i++) {
     const height = 1.2 + random() * 4
-    oval(village, '#1f4d52', i * 3, 0, 0, 4, height, 4, true)
+    oval(village, '#2c6668', i * 3, 0, 0, 4, height, 4, true)
     house(village, i * 3, height - 0.25, 0, 1.29)
     pine(village, i * 3 + 0.83, height - 0.42, -3, 2.25)
   }

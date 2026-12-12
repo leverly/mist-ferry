@@ -121,12 +121,12 @@ svg {
 }
 #shade {
   background:
-    radial-gradient(ellipse at 54% 44%, transparent 46%, #0b0a264a 90%, #05091c99),
-    linear-gradient(90deg, #0b1c38bb, transparent 59%);
+    radial-gradient(ellipse at 54% 44%, transparent 46%, #0b0a2633 90%, #05091c77),
+    linear-gradient(90deg, #0b1c3899, transparent 59%);
   pointer-events: none;
 }
 .playing #shade {
-  background: linear-gradient(#080f2f5c, transparent 20%, transparent 64%, #031424bb);
+  background: linear-gradient(#080f2f45, transparent 20%, transparent 64%, #03142499);
 }
 header {
   position: fixed;
@@ -202,6 +202,14 @@ nav button,
 }
 .label:after {
   transform: rotate(180deg);
+}
+.en {
+  color: #ffd98d;
+  letter-spacing: 0.34em;
+  font-size: clamp(11px, 1.8vh, 15px);
+  margin-top: 1.2vh;
+  font-weight: 700;
+  text-shadow: 0 2px 5px #321c19;
 }
 h1 {
   font:
