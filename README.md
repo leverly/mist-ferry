@@ -1,2 +1,39 @@
-# mist-ferry
-雾里的末班船 · 面向小学生的 3D 情境英语冒险网页游戏
+# 雾里的末班船
+
+为小学生设计的第一人称英语探险网页样片，建议横屏游玩。扮演瞭望员，跟随水獭船长 Finn，接上兔子姐弟 Dot 和 Pip，在鸭妈妈 Rue 的帮助下寻找点灯人 Ember。进度仅在本轮保留。
+
+## 打开方式
+
+使用支持 WebGL 2 的桌面浏览器打开 dist/Mist-Ferry.html。iPad 建议用 Safari 访问 HTTPS 网页。点击开始后会播放内置的英语旁白和角色配音。口语输入依赖浏览器提供的语音识别服务，使用麦克风时浏览器可能将声音发给其语音服务。可以全程点选台词。口语采用关键词判断。
+
+## 操作
+
+拖动查看周围，点击发光圆圈互动。掌舵时按住屏幕箭头、A / D 或左右方向键，保持鸭群在前方中央，跟过五段航道。对话可点选、按数字键或使用麦克风。R 重听，M 开始或取消语音输入，Esc 暂停和继续。点击左上方的航线图或按 Q 回顾已解锁的线索。结尾可重玩。
+
+## 运行和构建
+
+在装有 Node 22 或 24、npm 和 Python 3 的电脑上，在源码目录运行以下命令。
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+本机开发入口为 http://localhost:4173/ 。构建后的 dist/Mist-Ferry.html 内含 Three.js 和完整游戏。将该文件作为 gh-pages 分支根目录的 index.html 发布，保留 .nojekyll。
+
+在 Chromium 提供本地 CDP 端口 29229 时，运行 node verify.mjs 和 node touch.mjs 可分别检查开发版键盘路径和构建版模拟触控路径。
+
+## 制作说明
+
+| 文件 | 内容 |
+| --- | --- |
+| art.js | animal、face、cap 制作原创角色与骨骼分组动画，lantern、glow 制作灯具和光晕 |
+| world.js | boat、wheel、island、river、bridge、house、pine 搭建场景，atmosphere 绘制天空、水波和萤火虫 |
+| icons.js、style.css | 操作图形和自适应界面，使用设备字体 |
+| sound.js、voices.js | Web Audio 播放预制配音、合成音效和伴奏，音量驱动口型 |
+| atlas.js | 六站航线图、角色头像和任务点亮 |
+| lesson.js | 六幕英文台词、互动目标、镜头和回答规则 |
+| voyage.js、main.js | 航程状态、相机切换、操作和教学反馈 |
+
+英语配音使用 Kokoro 预生成。修改台词后，可在装有 kokoro-onnx、NumPy 和 FFmpeg 的环境中运行 python record.py 模型目录，目录中应包含 kokoro-v1.0.onnx 和 voices-v1.0.bin。常规构建直接使用已生成的配音。Three.js 使用 MIT 许可证，许可文本包含在单文件构建中。

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>雾里的末班船 · 动物王国</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="lake"></canvas>
+<div id="shade"></div>
+<div id="mist"></div>
+<header>
+<div id="brand"><span id="badge"></span>动物王国</div>
+<button id="chapter" hidden aria-label="打开任务航线图"><span id="compass"></span><div><b id="place"></b><span id="track"></span></div></button>
+<nav>
+<button id="sound" aria-label="声音"></button>
+<button id="full" aria-label="切换全屏"></button>
+<button id="pause" aria-label="暂停" hidden></button>
+</nav>
+</header>
+<main id="cover">
+<div class="label">THE LAST FERRY</div>
+<h1>雾里的<br><b>末班船</b></h1>
+<button id="play" class="gold" disabled>正在靠岸…</button>
+<p>英语探索之旅　·　约 5 分钟</p>
+</main>
+<section id="game" hidden>
+<div id="scope" hidden></div>
+<div id="targets"></div>
+<div id="steer" hidden><button id="left" aria-label="向左">‹</button><button id="right" aria-label="向右">›</button></div>
+<div id="panel">
+<div id="dialog"><button id="repeat" aria-label="重听"></button><div><small id="speaker"></small><strong id="speech" lang="en"></strong></div></div>
+<div id="hint"></div>
+<div id="answers"></div>
+</div>
+</section>
+<aside id="atlas" hidden>
+  <section>
+    <div id="reward"></div>
+    <h2 id="goal"></h2>
+    <div id="riverMap"><canvas width="1800" height="420"></canvas></div>
+    <div id="friends"></div>
+    <div id="story"><strong lang="en"></strong><p></p></div>
+    <div id="notes" hidden></div>
+    <button id="retell" aria-label="重听故事"></button>
+    <button id="continue" class="gold"></button>
+  </section>
+</aside>
+<aside id="overlay" hidden><section>
+<h2 id="heading"></h2><p id="message"></p>
+<button class="gold" id="resume">继续航行</button>
+<button id="restart">重新开始</button>
+</section></aside>
+<script type="module" src="main.js"></script>
+</body>
+</html>
